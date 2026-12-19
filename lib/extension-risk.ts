@@ -59,6 +59,18 @@ function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
+// Why one permission or site pattern is risky, or null. Lets the expanded row mark the tag itself.
+export function chipRisk(kind: 'permission' | 'host', value: string): { level: ExtensionRiskLevel; text: string } | null {
+  if (kind === 'host') {
+    if (isBroadHost(value)) return { level: 'high', text: 'Can read and change data on every site you visit' };
+    if (/^http:\/\//i.test(value)) return { level: 'medium', text: 'Reaches this site over plain HTTP' };
+    return null;
+  }
+  if (HIGH[value]) return { level: 'high', text: HIGH[value] };
+  if (MEDIUM[value]) return { level: 'medium', text: MEDIUM[value] };
+  return null;
+}
+
 export function assessExtension(permissions: unknown, hosts: unknown): ExtensionRisk | null {
   const perms = strings(permissions);
   const sites = strings(hosts);

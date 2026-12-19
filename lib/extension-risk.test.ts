@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { assessExtension, extensionRisk, isBroadHost } from './extension-risk';
+import { assessExtension, chipRisk, extensionRisk, isBroadHost } from './extension-risk';
 
 const ext = (permissions: string[], hosts: string[] = []) =>
   ({ eventType: 'Extension', additionalFields: { permissions, hosts } }) as never;
@@ -27,5 +27,12 @@ describe('extension risk', () => {
   it('ignores other rows and quiet extensions', () => {
     expect(extensionRisk({ eventType: 'Visit' } as never)).toBeNull();
     expect(extensionRisk(ext(['storage', 'activeTab']))).toBeNull();
+  });
+  it('rates single permissions and sites for the tags', () => {
+    expect(chipRisk('permission', 'debugger')?.level).toBe('high');
+    expect(chipRisk('permission', 'tabs')?.level).toBe('medium');
+    expect(chipRisk('permission', 'storage')).toBeNull();
+    expect(chipRisk('host', '<all_urls>')?.level).toBe('high');
+    expect(chipRisk('host', 'https://example.com/*')).toBeNull();
   });
 });

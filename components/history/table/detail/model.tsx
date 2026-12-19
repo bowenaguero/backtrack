@@ -1,4 +1,5 @@
 import FileKind from '../FileKind';
+import { chipRisk } from '@/lib/extension-risk';
 import { artifactFields, isArtifact, visitFields } from '@/lib/artifacts';
 import type { ArtifactDetail } from '@/lib/artifacts';
 import { embeddedTime, queryParams, searchDetails, searchTermOf } from '@/lib/search-terms';
@@ -17,6 +18,8 @@ export interface DetailFact {
   count?: number;
   copyLabel?: string;
   chips?: string[];
+  // Risky chips (permissions, site access) and why, keyed by chip text.
+  chipRisks?: Record<string, { level: 'high' | 'medium'; text: string }>;
   node?: ReactNode;
   lookup?: SendToLink[];
   wide?: boolean;
@@ -97,11 +100,27 @@ export function buildDetail(
     if (field.label === 'Saved for' && sameOrigin(field.value, url)) continue;
     if (field.label === 'Form posts to' && sameOrigin(field.value, url))
       continue;
+    let chips = chipsFor(field);
+    let chipRisks: DetailFact['chipRisks'];
+    if (chips && item.eventType === 'Extension') {
+      const kind = field.label === 'Permissions' ? 'permission' : 'host';
+      const found = chips.flatMap((chip) => {
+        const risk = chipRisk(kind, chip);
+        return risk ? [[chip, risk] as const] : [];
+      });
+      if (found.length) {
+        chipRisks = Object.fromEntries(found);
+        // Risky first, so they are the first thing read.
+        const rank = (chip: string) => (chipRisks?.[chip]?.level === 'high' ? 0 : chipRisks?.[chip] ? 1 : 2);
+        chips = [...chips].sort((a, b) => rank(a) - rank(b));
+      }
+    }
     facts.push({
       label: field.label,
       value: field.value,
       mono: field.mono,
-      chips: chipsFor(field),
+      chips,
+      chipRisks,
       wide: field.value.length > 40 || Boolean(chipsFor(field)),
       copyLabel: field.mono ? `Copy ${field.label.toLowerCase()}` : undefined,
       tier:

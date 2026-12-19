@@ -1,11 +1,9 @@
 'use client';
 
-import { type ReactNode, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   CalendarDays,
-  Clock,
-  Crosshair,
   Download,
   Globe,
   LayoutList,
@@ -15,6 +13,7 @@ import {
 } from 'lucide-react';
 import EventIcon from '@/components/event/EventIcon';
 import { useIocMatchCount, useTimeChecks, useVisitSources } from '@/hooks';
+import { type Finding, type Jump, rankFindings, summarizeFindings, timeFindings } from '@/lib/look-first';
 import { type Habits, type Overview, WEEKDAYS, describeSpan, hourLabel, readHabits } from '@/lib/overview';
 import type { TimeZoneMode } from '@/lib/types';
 import { hasOtherSources } from '../toolbar/VisitSourceFilter';
@@ -80,87 +79,79 @@ function Stats({ overview, habits }: { overview: Overview; habits: Habits }) {
   );
 }
 
-interface Flag {
-  key: string;
-  label: string;
-  count: number;
-  tone: string;
-  icon: ReactNode;
-  action: () => void;
-}
+const SHOWN_AT_FIRST = 3;
 
-function WorthALook({ overview, show }: { overview: Overview; show: Show }) {
+// One quiet list: a colored dot for how serious it is, one line for what was found.
+function LookFirst({ overview, show }: { overview: Overview; show: Show }) {
   const timeChecks = useTimeChecks();
   const sources = useVisitSources();
   const iocs = useIocMatchCount();
-  const flags: Flag[] = [];
-  if (iocs) {
-    flags.push({
-      key: 'ioc',
-      label: iocs === 1 ? 'row matches your IOC list' : 'rows match your IOC list',
-      count: iocs,
-      tone: 'border-red-300/40 bg-red-300/[0.07] text-red-50',
-      icon: <Crosshair className="size-4" aria-hidden="true" />,
-      action: () => show((f) => f.setIocOnly(true)),
+  const [all, setAll] = useState(false);
+  const findings = useMemo(() => {
+    const list: Finding[] = [...overview.findings, ...timeFindings(timeChecks)];
+    if (iocs) {
+      list.push({
+        key: 'ioc',
+        severity: 'high',
+        group: 'ioc',
+        label: iocs === 1 ? 'row matches your IOC list' : 'rows match your IOC list',
+        count: iocs,
+        jump: { ioc: true },
+      });
+    }
+    if (hasOtherSources(sources)) {
+      const other = sources.kinds.filter(({ kind }) => kind !== 'device');
+      const count = other.reduce((sum, item) => sum + item.count, 0);
+      list.push({
+        key: 'source',
+        severity: 'review',
+        group: 'source',
+        label: count === 1 ? 'visit was made on another device' : 'visits were made on another device or imported',
+        count,
+        jump: { src: other.map((item) => item.kind).join(',') },
+      });
+    }
+    return rankFindings(summarizeFindings(list));
+  }, [overview.findings, timeChecks, sources, iocs]);
+
+  if (!findings.length) return null;
+  const shown = all ? findings : findings.slice(0, SHOWN_AT_FIRST);
+  const open = (jump: Jump) =>
+    show((f) => {
+      if (jump.type) f.setFilteredEventTypes({ value: [jump.type] });
+      if (jump.clause) f.showField(jump.clause.field, jump.clause.value);
+      if (jump.odd) f.setOdd(jump.odd);
+      if (jump.ioc) f.setIocOnly(true);
+      if (jump.src) f.setSrc(jump.src);
     });
-  }
-  if (overview.downloads.runnable) {
-    flags.push({
-      key: 'run',
-      label: overview.downloads.runnable === 1 ? 'download can run code' : 'downloads can run code',
-      count: overview.downloads.runnable,
-      tone: 'border-orange-300/40 bg-orange-300/[0.07] text-orange-50',
-      icon: <Download className="size-4" aria-hidden="true" />,
-      action: () => show((f) => f.setFilteredEventTypes({ value: ['Download'] })),
-    });
-  }
-  if (timeChecks?.flagged) {
-    flags.push({
-      key: 'time',
-      label: timeChecks.flagged === 1 ? 'row has a timestamp warning' : 'rows have a timestamp warning',
-      count: timeChecks.flagged,
-      tone: 'border-orange-300/40 bg-orange-300/[0.07] text-orange-50',
-      icon: <Clock className="size-4" aria-hidden="true" />,
-      action: () => show((f) => f.setOdd('any')),
-    });
-  }
-  if (hasOtherSources(sources)) {
-    const other = sources.kinds.filter(({ kind }) => kind !== 'device');
-    const count = other.reduce((sum, item) => sum + item.count, 0);
-    flags.push({
-      key: 'source',
-      label: count === 1 ? 'visit was made on another device' : 'visits were made on another device or imported',
-      count,
-      tone: 'border-sky-300/30 bg-sky-300/[0.06] text-sky-50',
-      icon: <Globe className="size-4" aria-hidden="true" />,
-      action: () => show((f) => f.setSrc(other.map((item) => item.kind).join(','))),
-    });
-  }
-  if (!flags.length) return null;
   return (
-    <section aria-label="Worth a look" className="flex flex-col gap-2">
-      <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-[#a1a1aa]">
-        <TriangleAlert className="size-3.5" aria-hidden="true" />
-        Worth a look
-      </h3>
-      <ul className="flex flex-col gap-2 md:flex-row md:flex-wrap">
-        {flags.map((flag) => (
-          <li key={flag.key} className="md:min-w-0">
-            <button
-              type="button"
-              onClick={flag.action}
-              className={`flex min-h-11 w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm hover:brightness-125 ${flag.tone} ${focusRing}`}
-            >
-              {flag.icon}
-              <span>
-                <span className="font-semibold tabular-nums">{flag.count.toLocaleString()}</span> {flag.label}
+    <Card title="Look at first" icon={TriangleAlert}>
+      <ul className="flex flex-col">
+        {shown.map((finding) => (
+          <li key={finding.key}>
+            <RowButton onClick={() => open(finding.jump)} title="Show these rows">
+              <span
+                aria-hidden="true"
+                className={`size-2 shrink-0 rounded-full ${finding.severity === 'high' ? 'bg-red-300' : 'bg-orange-300'}`}
+              />
+              <span className="sr-only">{finding.severity === 'high' ? 'High: ' : 'Review: '}</span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-sm text-[#f4f4f5]">
+                  <span className="font-semibold tabular-nums">{finding.count.toLocaleString()}</span> {finding.label}
+                </span>
+                {finding.detail && <span className="truncate text-xs text-[#a1a1aa]">{finding.detail}</span>}
               </span>
-              <ArrowUpRight className="ml-auto size-4 shrink-0 opacity-70" aria-hidden="true" />
-            </button>
+              <ArrowUpRight className="size-4 shrink-0 text-[#a1a1aa]" aria-hidden="true" />
+            </RowButton>
           </li>
         ))}
       </ul>
-    </section>
+      {findings.length > SHOWN_AT_FIRST && (
+        <LinkButton onClick={() => setAll((value) => !value)}>
+          {all ? 'Show fewer' : `${findings.length - SHOWN_AT_FIRST} more`}
+        </LinkButton>
+      )}
+    </Card>
   );
 }
 
@@ -485,7 +476,7 @@ export default function OverviewSheet({
         <Headline overview={overview} habits={habits} zone={zone} />
         <Stats overview={overview} habits={habits} />
       </div>
-      <WorthALook overview={overview} show={show} />
+      <LookFirst overview={overview} show={show} />
       <div className="grid items-start gap-4 md:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
           <TopSites overview={overview} show={show} />
