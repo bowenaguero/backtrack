@@ -1070,6 +1070,7 @@
         label: disguised.length === 1 ? "download is a program named like a document" : "downloads are programs named like documents",
         count: disguised.length,
         detail: names(disguised),
+        names: disguised,
         jump: disguised.length === 1 ? downloadJump(disguised[0]) : { type: "Download" }
       });
     }
@@ -1081,6 +1082,7 @@
         label: fromIp.length === 1 ? "program was downloaded from a bare IP address" : "programs were downloaded from bare IP addresses",
         count: fromIp.length,
         detail: names(fromIp),
+        names: fromIp,
         jump: fromIp.length === 1 ? downloadJump(fromIp[0]) : { type: "Download" }
       });
     }
@@ -1092,6 +1094,7 @@
         label: insecure.length === 1 ? "program was downloaded over plain HTTP" : "programs were downloaded over plain HTTP",
         count: insecure.length,
         detail: names(insecure),
+        names: insecure,
         jump: insecure.length === 1 ? downloadJump(insecure[0]) : { type: "Download" }
       });
     }

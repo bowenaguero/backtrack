@@ -28,6 +28,8 @@ export interface Finding {
   label: string;
   count: number;
   detail?: string;
+  // Names behind a download finding, so lines that overlap are not counted twice.
+  names?: string[];
   jump: Jump;
 }
 
@@ -100,6 +102,7 @@ export function downloadFindings(index: HistoryIndex): Finding[] {
       label: disguised.length === 1 ? 'download is a program named like a document' : 'downloads are programs named like documents',
       count: disguised.length,
       detail: names(disguised),
+      names: disguised,
       jump: disguised.length === 1 ? downloadJump(disguised[0]) : { type: 'Download' },
     });
   }
@@ -111,6 +114,7 @@ export function downloadFindings(index: HistoryIndex): Finding[] {
       label: fromIp.length === 1 ? 'program was downloaded from a bare IP address' : 'programs were downloaded from bare IP addresses',
       count: fromIp.length,
       detail: names(fromIp),
+      names: fromIp,
       jump: fromIp.length === 1 ? downloadJump(fromIp[0]) : { type: 'Download' },
     });
   }
@@ -122,6 +126,7 @@ export function downloadFindings(index: HistoryIndex): Finding[] {
       label: insecure.length === 1 ? 'program was downloaded over plain HTTP' : 'programs were downloaded over plain HTTP',
       count: insecure.length,
       detail: names(insecure),
+      names: insecure,
       jump: insecure.length === 1 ? downloadJump(insecure[0]) : { type: 'Download' },
     });
   }
@@ -208,4 +213,61 @@ export function rankFindings(findings: Finding[]) {
       Number(b.severity === 'high') - Number(a.severity === 'high') ||
       GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group),
   );
+}
+
+// The Overview shows one line per kind of finding, not one per item, so the list stays short.
+// Counts are of the things found (extensions, downloads, rows); the detail names the worst few.
+export function summarizeFindings(findings: Finding[]): Finding[] {
+  const out: Finding[] = [];
+  for (const group of GROUP_ORDER) {
+    let items = findings.filter((finding) => finding.group === group);
+    if (!items.length) continue;
+    if (group === 'download' && items.some((item) => item.key !== 'download-runs')) {
+      items = items.filter((item) => item.key !== 'download-runs');
+    }
+    const severity: Severity = items.some((item) => item.severity === 'high') ? 'high' : 'review';
+    if (group === 'extension') {
+      const more = items.find((item) => item.key === 'extension-more');
+      const count = more ? more.count : items.length;
+      const named = items.filter((item) => item !== more);
+      out.push({
+        key: 'extension',
+        severity,
+        group,
+        label: count === 1 ? 'extension has risky permissions' : 'extensions have risky permissions',
+        count,
+        detail: names(named.map((item) => item.label.split(': ')[0])),
+        jump: count === 1 ? named[0].jump : { type: 'Extension' },
+      });
+    } else if (group === 'download') {
+      const runsOnly = items.length === 1 && items[0].key === 'download-runs';
+      const flagged = [...new Set(items.flatMap((item) => item.names || []))];
+      const count = runsOnly ? items[0].count : flagged.length;
+      out.push({
+        key: 'download',
+        severity,
+        group,
+        label: runsOnly
+          ? count === 1 ? 'download can run code' : 'downloads can run code'
+          : count === 1 ? 'download looks suspicious' : 'downloads look suspicious',
+        count,
+        detail: runsOnly ? undefined : names(flagged),
+        jump: items.length === 1 ? items[0].jump : { type: 'Download' },
+      });
+    } else if (group === 'time') {
+      const count = items.reduce((sum, item) => sum + item.count, 0);
+      out.push({
+        key: 'time',
+        severity,
+        group,
+        label: count === 1 ? 'row has a timestamp warning' : 'rows have a timestamp warning',
+        count,
+        detail: items.length === 1 ? items[0].label.replace(/^rows?: /, '') : undefined,
+        jump: { odd: 'any' },
+      });
+    } else {
+      out.push(...items);
+    }
+  }
+  return out;
 }

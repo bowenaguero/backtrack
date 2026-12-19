@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createIndexBuilder } from './history-index';
-import { disguisedName, downloadFindings, extensionFindings, extensionIds, isIpHost, rankFindings, timeFindings } from './look-first';
+import { disguisedName, downloadFindings, extensionFindings, extensionIds, isIpHost, rankFindings, summarizeFindings, timeFindings } from './look-first';
 import type { LooseRow } from './types';
 
 const NOW = Date.UTC(2026, 0, 12);
@@ -61,5 +61,23 @@ describe('look first: ranking', () => {
   });
   it('is empty without flags', () => {
     expect(timeFindings(null)).toEqual([]);
+  });
+});
+
+describe('look first: summary', () => {
+  it('folds items into one line per kind', () => {
+    const row = (title: string, permissions: string[], hosts: string[] = []) =>
+      ({ eventType: 'Extension', title, additionalFields: { permissions, hosts } }) as never;
+    const index = build([download(1, 'invoice.pdf.exe', 'files.test'), download(2, 'tool.exe', '203.0.113.9')]);
+    const time = timeFindings({ flagged: 3, kinds: [{ kind: 'future', count: 2, first: 0, last: 0 }, { kind: 'format', count: 1, first: 0, last: 0 }] });
+    const lines = summarizeFindings([...downloadFindings(index), ...extensionFindings([row('Spy', [], ['<all_urls>']), row('Proxy', ['proxy'])]), ...time]);
+    expect(lines.map((l) => l.key)).toEqual(['extension', 'download', 'time']);
+    expect(lines[0]).toMatchObject({ count: 2, severity: 'high', detail: 'Proxy, Spy' });
+    expect(lines[0].jump).toEqual({ type: 'Extension' });
+    expect(lines[2]).toMatchObject({ count: 3, jump: { odd: 'any' } });
+  });
+  it('sends a lone extension straight to its row', () => {
+    const lines = summarizeFindings(extensionFindings([{ eventType: 'Extension', title: 'Spy', additionalFields: { permissions: ['debugger'], hosts: [] } } as never]));
+    expect(lines[0].jump).toEqual({ type: 'Extension', clause: { field: 'title', value: 'Spy' } });
   });
 });

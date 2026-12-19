@@ -9,13 +9,36 @@ export function FactBody({ fact }: { fact: DetailFact }) {
   if (fact.chips) {
     return (
       <span className="flex flex-wrap gap-1.5">
-        {fact.chips.map((chip) => (
-          <Chip key={chip} tone="border-white/15 text-gray-200">
-            <span className={fact.mono ? 'break-all font-mono' : ''}>
-              {chip}
+        {fact.chips.map((chip) => {
+          const risk = fact.chipRisks?.[chip];
+          return (
+            <span key={chip} title={risk?.text}>
+              <Chip
+                tone={
+                  risk?.level === 'high'
+                    ? 'gap-1.5 border-red-300/60 bg-red-300/10 text-red-100'
+                    : risk
+                      ? 'gap-1.5 border-orange-300/50 bg-orange-300/[0.08] text-orange-100'
+                      : 'border-white/15 text-gray-200'
+                }
+              >
+                {risk && (
+                  <span
+                    aria-hidden="true"
+                    className={`size-1.5 shrink-0 rounded-full ${risk.level === 'high' ? 'bg-red-300' : 'bg-orange-300'}`}
+                  />
+                )}
+                <span className={fact.mono ? 'break-all font-mono' : ''}>{chip}</span>
+                {risk && (
+                  <span className="sr-only">
+                    {risk.level === 'high' ? ', high risk: ' : ', review: '}
+                    {risk.text}
+                  </span>
+                )}
+              </Chip>
             </span>
-          </Chip>
-        ))}
+          );
+        })}
       </span>
     );
   }

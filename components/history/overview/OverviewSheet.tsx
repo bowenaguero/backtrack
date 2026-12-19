@@ -1,11 +1,9 @@
 'use client';
 
-import { type ReactNode, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   CalendarDays,
-  Clock,
-  Crosshair,
   Download,
   Globe,
   LayoutList,
@@ -15,7 +13,7 @@ import {
 } from 'lucide-react';
 import EventIcon from '@/components/event/EventIcon';
 import { useIocMatchCount, useTimeChecks, useVisitSources } from '@/hooks';
-import { type Finding, type Jump, rankFindings, timeFindings } from '@/lib/look-first';
+import { type Finding, type Jump, rankFindings, summarizeFindings, timeFindings } from '@/lib/look-first';
 import { type Habits, type Overview, WEEKDAYS, describeSpan, hourLabel, readHabits } from '@/lib/overview';
 import type { TimeZoneMode } from '@/lib/types';
 import { hasOtherSources } from '../toolbar/VisitSourceFilter';
@@ -81,21 +79,9 @@ function Stats({ overview, habits }: { overview: Overview; habits: Habits }) {
   );
 }
 
-const SEVERITY = {
-  high: { label: 'High', tone: 'border-red-300/40 bg-red-300/[0.07] text-red-50', badge: 'border-red-300/50 text-red-200' },
-  review: { label: 'Review', tone: 'border-orange-300/40 bg-orange-300/[0.07] text-orange-50', badge: 'border-orange-300/50 text-orange-200' },
-} as const;
+const SHOWN_AT_FIRST = 3;
 
-const GROUP_ICONS: Record<Finding['group'], ReactNode> = {
-  ioc: <Crosshair className="size-4 shrink-0" aria-hidden="true" />,
-  extension: <Puzzle className="size-4 shrink-0" aria-hidden="true" />,
-  download: <Download className="size-4 shrink-0" aria-hidden="true" />,
-  time: <Clock className="size-4 shrink-0" aria-hidden="true" />,
-  source: <Globe className="size-4 shrink-0" aria-hidden="true" />,
-};
-
-const SHOWN_AT_FIRST = 6;
-
+// One quiet list: a colored dot for how serious it is, one line for what was found.
 function LookFirst({ overview, show }: { overview: Overview; show: Show }) {
   const timeChecks = useTimeChecks();
   const sources = useVisitSources();
@@ -125,7 +111,7 @@ function LookFirst({ overview, show }: { overview: Overview; show: Show }) {
         jump: { src: other.map((item) => item.kind).join(',') },
       });
     }
-    return rankFindings(list);
+    return rankFindings(summarizeFindings(list));
   }, [overview.findings, timeChecks, sources, iocs]);
 
   if (!findings.length) return null;
@@ -139,48 +125,33 @@ function LookFirst({ overview, show }: { overview: Overview; show: Show }) {
       if (jump.src) f.setSrc(jump.src);
     });
   return (
-    <section aria-label="Look at first" className="flex flex-col gap-2">
-      <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-[#a1a1aa]">
-        <TriangleAlert className="size-3.5" aria-hidden="true" />
-        Look at first
-        <span className="font-normal normal-case tracking-normal">most serious first</span>
-      </h3>
-      <ul className="flex flex-col gap-2">
-        {shown.map((finding) => {
-          const tone = SEVERITY[finding.severity];
-          return (
-            <li key={finding.key}>
-              <button
-                type="button"
-                onClick={() => open(finding.jump)}
-                title="Show these rows"
-                className={`flex min-h-11 w-full items-center gap-3 rounded-md border px-3 py-2 text-left text-sm hover:brightness-125 ${tone.tone} ${focusRing}`}
-              >
-                {GROUP_ICONS[finding.group]}
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span>
-                    {finding.count > 1 || finding.group !== 'extension' ? (
-                      <span className="font-semibold tabular-nums">{finding.count.toLocaleString()} </span>
-                    ) : null}
-                    {finding.label}
-                  </span>
-                  {finding.detail && <span className="truncate text-xs opacity-75">{finding.detail}</span>}
+    <Card title="Look at first" icon={TriangleAlert}>
+      <ul className="flex flex-col">
+        {shown.map((finding) => (
+          <li key={finding.key}>
+            <RowButton onClick={() => open(finding.jump)} title="Show these rows">
+              <span
+                aria-hidden="true"
+                className={`size-2 shrink-0 rounded-full ${finding.severity === 'high' ? 'bg-red-300' : 'bg-orange-300'}`}
+              />
+              <span className="sr-only">{finding.severity === 'high' ? 'High: ' : 'Review: '}</span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-sm text-[#f4f4f5]">
+                  <span className="font-semibold tabular-nums">{finding.count.toLocaleString()}</span> {finding.label}
                 </span>
-                <span className={`shrink-0 rounded-sm border px-1 text-[10px] uppercase tracking-wide ${tone.badge}`}>
-                  {tone.label}
-                </span>
-                <ArrowUpRight className="size-4 shrink-0 opacity-70" aria-hidden="true" />
-              </button>
-            </li>
-          );
-        })}
+                {finding.detail && <span className="truncate text-xs text-[#a1a1aa]">{finding.detail}</span>}
+              </span>
+              <ArrowUpRight className="size-4 shrink-0 text-[#a1a1aa]" aria-hidden="true" />
+            </RowButton>
+          </li>
+        ))}
       </ul>
       {findings.length > SHOWN_AT_FIRST && (
         <LinkButton onClick={() => setAll((value) => !value)}>
-          {all ? 'Show fewer' : `Show all ${findings.length} findings`}
+          {all ? 'Show fewer' : `${findings.length - SHOWN_AT_FIRST} more`}
         </LinkButton>
       )}
-    </section>
+    </Card>
   );
 }
 
