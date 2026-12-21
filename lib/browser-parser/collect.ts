@@ -6,7 +6,9 @@ import { searchTermFromUrl } from '@/lib/search-terms';
 import type { TransformedRow } from './processing';
 import type { ParseOptions, SqlDatabase } from './types';
 
-function* stepRows(sqlDb: SqlDatabase, query: string, fallback?: string) {
+export const NO_HISTORY_TABLES = 'This database has no browser history tables. Choose a History, places.sqlite, or History.db file.';
+
+function* stepRows(sqlDb: SqlDatabase, query: string, fallback: string | undefined, onApplied: () => void) {
   if (fallback) {
     try {
       sqlDb.prepare(query).free();
@@ -15,6 +17,7 @@ function* stepRows(sqlDb: SqlDatabase, query: string, fallback?: string) {
     }
   }
   const statement = sqlDb.prepare(query);
+  onApplied();
   try {
     const columns = statement.getColumnNames();
     while (statement.step()) yield { values: statement.get(), columns };
@@ -33,12 +36,13 @@ export function* historyRows(sqlDb: SqlDatabase, options: ParseOptions = {}): Ge
   // The visit keeps the path details, so the Keyword row only stays when the
   // address alone did not say it was a search.
   const searchVisits = new Set<string>();
+  let applied = 0;
 
   for (const [browserKey, queries] of Object.entries(BROWSER_QUERIES)) {
     for (const [name, query] of Object.entries(queries)) {
       try {
         const fallback = browserKey === 'chrome' && name === 'visits' ? CHROMIUM_VISITS_BASIC : undefined;
-        for (const { values, columns } of stepRows(sqlDb, query, fallback)) {
+        for (const { values, columns } of stepRows(sqlDb, query, fallback, () => (applied += 1))) {
           const transformed = transformRow(values, columns, { psl, cache });
           if (browserKey === 'chrome') {
             transformed.browser = chromiumBrowser;
@@ -57,6 +61,7 @@ export function* historyRows(sqlDb: SqlDatabase, options: ParseOptions = {}): Ge
       }
     }
   }
+  if (applied === 0) throw new Error(NO_HISTORY_TABLES);
 }
 
 export function collectHistoryRows(

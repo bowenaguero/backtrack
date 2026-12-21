@@ -1,4 +1,4 @@
-import { readFileSync, rmSync } from 'fs';
+import { copyFileSync, readFileSync, rmSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import Database from 'better-sqlite3';
@@ -226,8 +226,11 @@ test.describe('Chrome History Upload', () => {
   test('explains an empty database and offers another file', async ({ page }) => {
     const emptyPath = path.join(os.tmpdir(), 'backtrack-empty-history.sqlite');
     rmSync(emptyPath, { force: true });
+    copyFileSync(fixtures.chromeHistory, emptyPath);
     const database = new Database(emptyPath);
-    database.exec('CREATE TABLE meta (id INTEGER)');
+    for (const { name } of database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]) {
+      database.exec(`DELETE FROM "${name}"`);
+    }
     database.close();
 
     await page.goto('/');
@@ -236,6 +239,21 @@ test.describe('Chrome History Upload', () => {
     await expect(page.getByText('This file has no history rows.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'View history', exact: true })).toHaveCount(0);
+  });
+
+  test('says a database that is not browser history is not browser history', async ({ page }) => {
+    const otherPath = path.join(os.tmpdir(), 'backtrack-other.sqlite');
+    rmSync(otherPath, { force: true });
+    const database = new Database(otherPath);
+    database.exec('CREATE TABLE meta (id INTEGER)');
+    database.close();
+
+    await page.goto('/');
+    await page.locator('input[type="file"]').setInputFiles(otherPath);
+
+    await expect(page.getByText('This database has no browser history tables.')).toBeVisible();
+    await expect(page.getByText('This file has no history rows.')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
   });
 
   test('confirms before wiping saved history', async ({ page }) => {

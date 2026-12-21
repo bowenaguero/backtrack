@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Database from 'better-sqlite3';
 import { fileURLToPath } from 'url';
 import { BROWSER_QUERIES } from './queries';
-import { collectHistoryRows } from './collect';
+import { collectHistoryRows, NO_HISTORY_TABLES } from './collect';
 import { prepareFromExec } from './test-support';
 import { transformRow } from './processing';
 import type { TransformedRow } from './processing';
@@ -108,21 +108,19 @@ describe('collectHistoryRows', () => {
     expect(rows[0].url).toBe('https://example.com');
   });
 
-  it('returns no rows when every query fails', () => {
-    const rows: HistoryRow[] = [];
-    const count = collectHistoryRows(
-      {
-        exec() {
-          throw new Error('no such table');
-        },
-        prepare() {
-          throw new Error('no such table');
-        },
-      },
-      (row) => rows.push(row),
-    );
-    expect(count).toBe(0);
-    expect(rows).toEqual([]);
+  it('says so when no history table is in the file', () => {
+    const fail = () => {
+      throw new Error('no such table');
+    };
+    expect(() => collectHistoryRows({ exec: fail, prepare: fail })).toThrow(NO_HISTORY_TABLES);
+  });
+
+  it('reads a history file with no rows as empty', () => {
+    const exec = (query: string) => {
+      if (query.includes('urls ON visits.url')) return [];
+      throw new Error('no such table');
+    };
+    expect(collectHistoryRows({ exec, prepare: prepareFromExec(exec) })).toBe(0);
   });
 });
 

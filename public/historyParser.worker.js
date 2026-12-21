@@ -10636,7 +10636,8 @@
   var LATEST_MS = Date.UTC(2100, 0, 1);
 
   // lib/browser-parser/collect.ts
-  function* stepRows(sqlDb, query, fallback) {
+  var NO_HISTORY_TABLES = "This database has no browser history tables. Choose a History, places.sqlite, or History.db file.";
+  function* stepRows(sqlDb, query, fallback, onApplied) {
     if (fallback) {
       try {
         sqlDb.prepare(query).free();
@@ -10645,6 +10646,7 @@
       }
     }
     const statement = sqlDb.prepare(query);
+    onApplied();
     try {
       const columns = statement.getColumnNames();
       while (statement.step()) yield { values: statement.get(), columns };
@@ -10657,11 +10659,12 @@
     const chromiumBrowser2 = detected === "Chromium" && options.browser ? options.browser : detected;
     const cache = createTransformCache();
     const searchVisits = /* @__PURE__ */ new Set();
+    let applied = 0;
     for (const [browserKey, queries] of Object.entries(BROWSER_QUERIES)) {
       for (const [name, query] of Object.entries(queries)) {
         try {
           const fallback = browserKey === "chrome" && name === "visits" ? CHROMIUM_VISITS_BASIC : void 0;
-          for (const { values, columns } of stepRows(sqlDb, query, fallback)) {
+          for (const { values, columns } of stepRows(sqlDb, query, fallback, () => applied += 1)) {
             const transformed = transformRow(values, columns, { psl: na, cache });
             if (browserKey === "chrome") {
               transformed.browser = chromiumBrowser2;
@@ -10679,6 +10682,7 @@
         }
       }
     }
+    if (applied === 0) throw new Error(NO_HISTORY_TABLES);
   }
 
   // lib/browser-parser/extensions.ts
@@ -11533,6 +11537,7 @@
   };
   var failureNote = (error) => {
     const message = error?.message ?? "";
+    if (message === NO_HISTORY_TABLES) return "No browser history tables";
     if (error instanceof SyntaxError || /not a database|malformed|encrypted/i.test(message)) return "Not readable (not a database or JSON file)";
     return "Could not be read";
   };

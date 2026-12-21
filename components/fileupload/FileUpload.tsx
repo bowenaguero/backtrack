@@ -278,6 +278,11 @@ const FileUpload = memo(function FileUpload() {
   const readPicked = useCallback(
     async (files: File[]) => {
       setNotice('Looking for browser files…');
+      setFileMeta({
+        name: files.length === 1 ? files[0].name : `${files.length} files`,
+        size: files.reduce((sum, file) => sum + file.size, 0),
+        browser: null,
+      });
       try {
         const entries: ProfileEntry[] = [];
         for (const file of files) {
