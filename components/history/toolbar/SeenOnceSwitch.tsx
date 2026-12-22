@@ -7,6 +7,7 @@ const SeenOnceSwitch = memo(function SeenOnceSwitch() {
   const { seen, setSeen } = useHistoryFilters();
   const active = seen != null;
   const value = seen ?? 1;
+  const unit = value === 1 ? 'time' : 'times';
 
   return (
     <div className="flex flex-col gap-2">
@@ -14,7 +15,7 @@ const SeenOnceSwitch = memo(function SeenOnceSwitch() {
         type="button"
         role="switch"
         aria-checked={active}
-        title={active ? `Showing hosts seen ${value} ${value === 1 ? 'time' : 'times'} or fewer` : 'Show every host'}
+        title={active ? `Showing hosts seen ${value} ${unit} or fewer` : 'Show every host'}
         onClick={() => setSeen(active ? null : value)}
         className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md border border-white/15 bg-[#1c1c22] px-3 text-left text-sm font-medium text-[#f4f4f5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4d4d8]"
       >
@@ -41,7 +42,7 @@ const SeenOnceSwitch = memo(function SeenOnceSwitch() {
           onChange={(event) => setSeen(Math.max(1, Math.floor(Number(event.target.value)) || 1))}
           className="h-9 w-14 rounded-md border border-white/20 bg-[#1c1c22] px-2 text-center text-sm tabular-nums text-[#f4f4f5] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4d4d8]"
         />
-        <span>times or fewer</span>
+        <span>{unit} or fewer</span>
       </label>
     </div>
   );

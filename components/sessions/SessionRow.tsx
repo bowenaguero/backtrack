@@ -104,10 +104,10 @@ export default function SessionRow({ session, onOpen, selected, onToggle, onAdd,
         aria-label={`Open ${session.name}`}
         className="group min-h-11 min-w-0 flex-1 rounded-sm px-3 py-2 text-left hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-200"
       >
-        <span className="block truncate text-sm font-medium text-gray-100">
+        <span className="block break-words text-sm font-medium text-gray-100">
           {session.name}
         </span>
-        <span className="block truncate text-xs text-gray-400">
+        <span className="block break-words text-xs text-gray-400">
           {savedWhen(session.savedAt)} · {sessionMeta(session)}
         </span>
       </button>
