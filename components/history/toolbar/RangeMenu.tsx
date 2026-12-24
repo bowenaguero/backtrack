@@ -51,7 +51,7 @@ export default function RangeMenu() {
   };
 
   return (
-    <div ref={root} className="relative shrink-0">
+    <div ref={root} className="shrink-0 md:relative">
       <button
         type="button"
         aria-expanded={open}
@@ -64,7 +64,7 @@ export default function RangeMenu() {
         {label}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-1 w-72 rounded-md border border-white/15 bg-[#16161a] p-3 shadow-xl">
+        <div className="absolute right-3 z-40 mt-1 w-72 md:right-0 rounded-md border border-white/15 bg-[#16161a] p-3 shadow-xl">
           <p className="text-xs leading-5 text-[#a1a1aa]">
             24h, 7d, and 30d count back from the newest record in this file.
           </p>
