@@ -26,4 +26,15 @@ test.describe('Narrow phone', () => {
     await page.goto('/viewer?from=garbage');
     await expect(page.getByRole('status').first()).toContainText('26 results');
   });
+
+  test('the date range menu stays on screen with a custom range', async ({ page }) => {
+    await page.getByRole('button', { name: /^Date range/ }).click();
+    await page.getByRole('button', { name: 'Custom' }).click();
+    await page.getByRole('textbox', { name: 'From', exact: true }).fill('2026-01-05');
+    await page.getByRole('textbox', { name: 'To', exact: true }).fill('2026-01-15');
+    const menu = page.getByRole('group', { name: 'Date presets' }).locator('..');
+    const box = await menu.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+  });
 });
