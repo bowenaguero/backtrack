@@ -1,6 +1,6 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { useHistoryFilters } from '../context/HistoryContext';
 
 const SeenOnceSwitch = memo(function SeenOnceSwitch() {
@@ -8,6 +8,13 @@ const SeenOnceSwitch = memo(function SeenOnceSwitch() {
   const active = seen != null;
   const value = seen ?? 1;
   const unit = value === 1 ? 'time' : 'times';
+  const [draft, setDraft] = useState<string | null>(null);
+
+  const edit = (text: string) => {
+    setDraft(text);
+    const count = Math.floor(Number(text));
+    if (text.trim() && count >= 1) setSeen(count);
+  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -37,9 +44,10 @@ const SeenOnceSwitch = memo(function SeenOnceSwitch() {
           step={1}
           inputMode="numeric"
           disabled={!active}
-          value={value}
+          value={draft ?? value}
           aria-label="Times or fewer"
-          onChange={(event) => setSeen(Math.max(1, Math.floor(Number(event.target.value)) || 1))}
+          onChange={(event) => edit(event.target.value)}
+          onBlur={() => setDraft(null)}
           className="h-9 w-14 rounded-md border border-white/20 bg-[#1c1c22] px-2 text-center text-sm tabular-nums text-[#f4f4f5] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4d4d8]"
         />
         <span>{unit} or fewer</span>
