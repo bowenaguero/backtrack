@@ -10637,6 +10637,7 @@
 
   // lib/browser-parser/collect.ts
   var NO_HISTORY_TABLES = "This database has no browser history tables. Choose a History, places.sqlite, or History.db file.";
+  var DAMAGED_DATABASE = "This file looks damaged or cut short. Copy it again with the browser closed, then choose the copy.";
   function* stepRows(sqlDb, query, fallback, onApplied) {
     if (fallback) {
       try {
@@ -10660,6 +10661,7 @@
     const cache = createTransformCache();
     const searchVisits = /* @__PURE__ */ new Set();
     let applied = 0;
+    let damaged = false;
     for (const [browserKey, queries] of Object.entries(BROWSER_QUERIES)) {
       for (const [name, query] of Object.entries(queries)) {
         try {
@@ -10678,11 +10680,12 @@
             }
             yield transformed;
           }
-        } catch {
+        } catch (error) {
+          if (/malformed/i.test(error?.message ?? "")) damaged = true;
         }
       }
     }
-    if (applied === 0) throw new Error(NO_HISTORY_TABLES);
+    if (applied === 0) throw new Error(damaged ? DAMAGED_DATABASE : NO_HISTORY_TABLES);
   }
 
   // lib/browser-parser/extensions.ts
@@ -11538,6 +11541,7 @@
   var failureNote = (error) => {
     const message = error?.message ?? "";
     if (message === NO_HISTORY_TABLES) return "No browser history tables";
+    if (message === DAMAGED_DATABASE) return "Damaged or cut short";
     if (error instanceof SyntaxError || /not a database|malformed|encrypted/i.test(message)) return "Not readable (not a database or JSON file)";
     return "Could not be read";
   };

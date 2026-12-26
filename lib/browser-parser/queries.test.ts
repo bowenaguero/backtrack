@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Database from 'better-sqlite3';
 import { fileURLToPath } from 'url';
 import { BROWSER_QUERIES } from './queries';
-import { collectHistoryRows, NO_HISTORY_TABLES } from './collect';
+import { collectHistoryRows, DAMAGED_DATABASE, NO_HISTORY_TABLES } from './collect';
 import { prepareFromExec } from './test-support';
 import { transformRow } from './processing';
 import type { TransformedRow } from './processing';
@@ -113,6 +113,13 @@ describe('collectHistoryRows', () => {
       throw new Error('no such table');
     };
     expect(() => collectHistoryRows({ exec: fail, prepare: fail })).toThrow(NO_HISTORY_TABLES);
+  });
+
+  it('says the file is damaged when every query hits a malformed database', () => {
+    const fail = () => {
+      throw new Error('database disk image is malformed');
+    };
+    expect(() => collectHistoryRows({ exec: fail, prepare: fail })).toThrow(DAMAGED_DATABASE);
   });
 
   it('reads a history file with no rows as empty', () => {

@@ -10,6 +10,7 @@ export interface EventTypeCount {
 export interface UploadedFile {
   name: string;
   size?: number | null;
+  modified?: number | null;
   kind?: string | null;
   browser?: string | null;
   total?: number;
@@ -160,10 +161,12 @@ const SOURCE_KINDS: Record<string, string> = {
 export function describeFile({
   name,
   size,
+  modified,
   summary,
 }: {
   name: string;
   size?: number | null;
+  modified?: number | null;
   summary?: StoredSummary | null;
 }) {
   const types = (summary?.eventTypes || []).map(({ type }) => type);
@@ -171,6 +174,7 @@ export function describeFile({
   return {
     name,
     size: size ?? null,
+    ...(modified != null && { modified }),
     kind,
     browser: summary?.browser || null,
     total: summary?.total || 0,
@@ -183,6 +187,12 @@ export function summaryFiles(summary?: StoredSummary | null): UploadedFile[] {
     .split(' + ')
     .filter(Boolean)
     .map((name) => ({ name }));
+}
+
+export function isAlreadyAdded(summary: StoredSummary | null | undefined, file: { name: string; size: number; lastModified: number }) {
+  return summaryFiles(summary).some(
+    (added) => added.name === file.name && added.size === file.size && added.modified === file.lastModified,
+  );
 }
 
 export function fileKindLabel({ kind, browser }: { kind?: string | null; browser?: string | null }) {

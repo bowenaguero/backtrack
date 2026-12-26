@@ -7,6 +7,7 @@ import type { TransformedRow } from './processing';
 import type { ParseOptions, SqlDatabase } from './types';
 
 export const NO_HISTORY_TABLES = 'This database has no browser history tables. Choose a History, places.sqlite, or History.db file.';
+export const DAMAGED_DATABASE = 'This file looks damaged or cut short. Copy it again with the browser closed, then choose the copy.';
 
 function* stepRows(sqlDb: SqlDatabase, query: string, fallback: string | undefined, onApplied: () => void) {
   if (fallback) {
@@ -37,6 +38,7 @@ export function* historyRows(sqlDb: SqlDatabase, options: ParseOptions = {}): Ge
   // address alone did not say it was a search.
   const searchVisits = new Set<string>();
   let applied = 0;
+  let damaged = false;
 
   for (const [browserKey, queries] of Object.entries(BROWSER_QUERIES)) {
     for (const [name, query] of Object.entries(queries)) {
@@ -56,12 +58,13 @@ export function* historyRows(sqlDb: SqlDatabase, options: ParseOptions = {}): Ge
           }
           yield transformed;
         }
-      } catch {
-        // Query does not apply to this file.
+      } catch (error) {
+        // Most queries do not apply to a given file. A malformed one means the file itself is bad.
+        if (/malformed/i.test((error as Error)?.message ?? '')) damaged = true;
       }
     }
   }
-  if (applied === 0) throw new Error(NO_HISTORY_TABLES);
+  if (applied === 0) throw new Error(damaged ? DAMAGED_DATABASE : NO_HISTORY_TABLES);
 }
 
 export function collectHistoryRows(

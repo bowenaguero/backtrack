@@ -21,7 +21,7 @@ import { isGzipHeader } from '@/lib/session-file';
 import { pickQuip } from '@/lib/start-over-quips';
 import { getUploadStatus } from '@/lib/upload-status';
 import { cn } from '@/lib/utils';
-import { formatFileSize, guessBrowserLabel, stageLabel } from '@/lib/upload-summary';
+import { formatFileSize, guessBrowserLabel, isAlreadyAdded, stageLabel } from '@/lib/upload-summary';
 import {
   type DetectedProfile,
   type ProfileEntry,
@@ -208,6 +208,10 @@ const FileUpload = memo(function FileUpload() {
     async (file: File, options?: { append?: boolean }) => {
       setNotice('');
       setLocalError(null);
+      if (options?.append && isAlreadyAdded(savedSummary, file)) {
+        setNotice(`${file.name} is already added.`);
+        return;
+      }
       addingRef.current = Boolean(options?.append);
       setFileMeta({
         name: file.name,
@@ -236,7 +240,7 @@ const FileUpload = memo(function FileUpload() {
       }
       await parseHistory(file, options);
     },
-    [parseHistory, openSaved],
+    [parseHistory, openSaved, savedSummary],
   );
 
   const loadProfile = useCallback(

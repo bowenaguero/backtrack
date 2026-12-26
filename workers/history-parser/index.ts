@@ -2,7 +2,7 @@
 // This is the source file that gets bundled to public/historyParser.worker.js
 
 import { WORKER_CHUNK_SIZE } from '../../lib/constants/browser';
-import { detectChromiumBrowserFromDatabase, estimateTotalRows, historyRows, NO_HISTORY_TABLES } from '../../lib/browser-parser';
+import { detectChromiumBrowserFromDatabase, DAMAGED_DATABASE, estimateTotalRows, historyRows, NO_HISTORY_TABLES } from '../../lib/browser-parser';
 import { readJsonSource, readTextInfo } from '../../lib/browser-parser/json-sources';
 import { mergeProfileInfo, type ProfileInfo } from '../../lib/profile/info';
 import { isSqliteHeader } from '../../lib/sqlite';
@@ -133,6 +133,7 @@ const openSource = async (
 const failureNote = (error: unknown) => {
   const message = (error as Error)?.message ?? '';
   if (message === NO_HISTORY_TABLES) return 'No browser history tables';
+  if (message === DAMAGED_DATABASE) return 'Damaged or cut short';
   if (error instanceof SyntaxError || /not a database|malformed|encrypted/i.test(message)) return 'Not readable (not a database or JSON file)';
   return 'Could not be read';
 };

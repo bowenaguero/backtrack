@@ -56,7 +56,7 @@ const joinNames = (first?: string | null, second?: string | null) => [first, sec
 
 export function useHistoryWorker() {
   const workerRef = useRef<Worker | null>(null);
-  const fileRef = useRef<{ name: string; size: number | null }>({ name: '', size: null });
+  const fileRef = useRef<{ name: string; size: number | null; modified?: number }>({ name: '', size: null });
   const summaryRef = useRef<StoredSummary | null>(null);
   const indexRef = useRef<HistoryIndex | null>(null);
   const appendRef = useRef<AppendState | null>(null);
@@ -150,11 +150,11 @@ export function useHistoryWorker() {
             break;
           }
           const parsed: StoredSummary = payload.summary || { total: payload.totalProcessed || 0 };
-          const { name, size } = fileRef.current;
+          const { name, size, modified } = fileRef.current;
           const nextSummary = {
             ...parsed,
             fileName: name || null,
-            files: payload.files ?? [describeFile({ name, size, summary: parsed })],
+            files: payload.files ?? [describeFile({ name, size, modified, summary: parsed })],
             ...(payload.profile && Object.keys(payload.profile).length > 0 && { profile: payload.profile }),
           };
           summaryRef.current = nextSummary;
@@ -195,7 +195,7 @@ export function useHistoryWorker() {
     };
   }, [queue]);
 
-  const begin = useCallback(async (label: { name: string; size: number | null }, append: boolean) => {
+  const begin = useCallback(async (label: { name: string; size: number | null; modified?: number }, append: boolean) => {
     fileRef.current = label;
     summaryRef.current = null;
     appendRef.current = null;
@@ -224,7 +224,7 @@ export function useHistoryWorker() {
 
   const parseHistory = useCallback(async (file: File, { append = false } = {}) => {
     if (!workerRef.current) return;
-    const options = await begin({ name: file?.name || '', size: file?.size ?? null }, append);
+    const options = await begin({ name: file?.name || '', size: file?.size ?? null, modified: file?.lastModified }, append);
     const uint8Array = new Uint8Array(await file.arrayBuffer());
     const request: ParserRequest = {
       type: 'PARSE_HISTORY',
