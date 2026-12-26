@@ -2,7 +2,7 @@
 // This module is the SINGLE SOURCE OF TRUTH for parsing logic
 
 export { BROWSER_QUERIES } from './queries';
-export { collectHistoryRows, historyRows, NO_HISTORY_TABLES } from './collect';
+export { collectHistoryRows, DAMAGED_DATABASE, historyRows, NO_HISTORY_TABLES } from './collect';
 export {
   detectChromiumBrowser,
   detectChromiumBrowserFromDatabase,

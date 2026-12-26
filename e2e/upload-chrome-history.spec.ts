@@ -1,4 +1,4 @@
-import { copyFileSync, readFileSync, rmSync } from 'fs';
+import { copyFileSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import Database from 'better-sqlite3';
@@ -254,6 +254,31 @@ test.describe('Chrome History Upload', () => {
     await expect(page.getByText('This database has no browser history tables.')).toBeVisible();
     await expect(page.getByText('This file has no history rows.')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
+  });
+
+  test('says a cut-short database is damaged, not missing its tables', async ({ page }) => {
+    const damagedPath = path.join(os.tmpdir(), 'backtrack-damaged.db');
+    writeFileSync(damagedPath, readFileSync(fixtures.chromeHistory).subarray(0, 20000));
+
+    await page.goto('/');
+    await page.locator('input[type="file"]').setInputFiles(damagedPath);
+
+    await expect(page.getByText('This file looks damaged or cut short.')).toBeVisible();
+    await expect(page.getByText('This database has no browser history tables.')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
+  });
+
+  test('does not add the same file twice', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('input[type="file"]').setInputFiles(fixtures.chromeHistory);
+    await page.getByRole('link', { name: 'View history', exact: true }).waitFor();
+
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Add another file' }).click();
+    await (await chooser).setFiles(fixtures.chromeHistory);
+
+    await expect(page.getByText('chrome-history.db is already added.')).toBeVisible();
+    await expect(page.getByText('26 rows')).toBeVisible();
   });
 
   test('confirms before wiping saved history', async ({ page }) => {

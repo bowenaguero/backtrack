@@ -6,6 +6,7 @@ import {
   formatTypeCounts,
   formatVisitRange,
   guessBrowserLabel,
+  isAlreadyAdded,
   stageLabel,
   summarizeRows,
   summaryFiles,
@@ -125,5 +126,24 @@ describe('summaryFiles', () => {
   it('falls back to the joined name from older saves', () => {
     expect(summaryFiles({ fileName: 'a.db + b' })).toEqual([{ name: 'a.db' }, { name: 'b' }]);
     expect(summaryFiles({})).toEqual([]);
+  });
+});
+
+describe('isAlreadyAdded', () => {
+  const file = { name: 'History', size: 4096, lastModified: 1700000000000 };
+  const summary = { total: 1, files: [{ name: 'History', size: 4096, modified: 1700000000000 }] };
+
+  it('matches the same name, size and modified time', () => {
+    expect(isAlreadyAdded(summary, file)).toBe(true);
+  });
+
+  it('lets a different file with the same name through', () => {
+    expect(isAlreadyAdded(summary, { ...file, lastModified: file.lastModified + 1 })).toBe(false);
+    expect(isAlreadyAdded(summary, { ...file, size: 8192 })).toBe(false);
+  });
+
+  it('cannot tell for files saved before the modified time was kept', () => {
+    expect(isAlreadyAdded({ total: 1, files: [{ name: 'History', size: 4096 }] }, file)).toBe(false);
+    expect(isAlreadyAdded(null, file)).toBe(false);
   });
 });
