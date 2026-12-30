@@ -1,5 +1,6 @@
 'use client';
 
+import { showDirectionControls } from '@/lib/clip';
 import { Chip, Disclosure } from '../DetailParts';
 import RowContext, { RowNearby } from '../RowContext';
 import IocBanner from './IocBanner';
@@ -51,7 +52,7 @@ export default function ColumnsDetail({
   const main = model.facts.filter((fact) => fact.tier === 'main');
   const rest = model.facts.filter((fact) => fact.tier === 'more');
   const hasFacts = main.length > 0 || model.flags.length > 0;
-  const title = rowTitle(item);
+  const title = showDirectionControls(rowTitle(item));
   const pathFirst = isVisitLike(item.eventType) || item.eventType === 'Download';
 
   return (

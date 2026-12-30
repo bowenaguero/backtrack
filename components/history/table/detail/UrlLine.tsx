@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { showDirectionControls } from '@/lib/clip';
 import { copyValue } from '../DetailParts';
 
 const FOLD_AT = 120;
@@ -28,7 +29,7 @@ export default function UrlLine({
           open ? 'max-h-32 overflow-y-auto' : ''
         }`}
       >
-        <span className={long && !open ? 'line-clamp-2' : ''}>{value}</span>
+        <span className={long && !open ? 'line-clamp-2' : ''}>{showDirectionControls(value)}</span>
       </button>
       {long && (
         <button
