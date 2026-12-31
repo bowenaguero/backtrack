@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendClause, itemMatchesQuery, mergeQuery, parseQuery, removeClause } from './query';
+import { appendClause, clearQueryText, itemMatchesQuery, mergeQuery, parseQuery, removeClause } from './query';
 import type { HistoryRow } from './types';
 
 const row: Partial<HistoryRow> = {
@@ -51,5 +51,12 @@ describe('clause editing', () => {
     expect(next).toBe('invoice host:files.example.com');
     expect(appendClause(next, 'host', 'files.example.com')).toBe(next);
     expect(removeClause(next, 0)).toBe('invoice');
+  });
+});
+
+describe('clearQueryText', () => {
+  it('drops the typed text and keeps the chips', () => {
+    expect(clearQueryText('zip type:Download -host:example.com')).toBe('type:Download -host:example.com');
+    expect(clearQueryText('zip')).toBe('');
   });
 });

@@ -122,6 +122,10 @@ export function mergeQuery(current: string, typed: string) {
   return serializeQuery({ text: next.text, clauses });
 }
 
+export function clearQueryText(query: string) {
+  return serializeQuery({ text: '', clauses: parseQuery(query).clauses });
+}
+
 export function removeClause(query: string, index: number) {
   const parsed = parseQuery(query);
   parsed.clauses.splice(index, 1);

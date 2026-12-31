@@ -8,7 +8,7 @@ import {
 } from '../context/HistoryContext';
 import { SEARCH_MAX_CHARS } from '@/lib/clip';
 import { SEARCH_DEBOUNCE_MS } from '@/lib/constants/index';
-import { mergeQuery, parseQuery, removeClause } from '@/lib/query';
+import { clearQueryText, mergeQuery, parseQuery, removeClause } from '@/lib/query';
 import { Search, X } from 'lucide-react';
 import {
   type ChangeEvent,
@@ -57,9 +57,9 @@ export default function SearchBar() {
       clearTimeout(timeoutRef.current);
     }
     setInputValue('');
-    setSearch('');
+    setSearch(clearQueryText(search));
     setPage(1);
-  }, [setSearch, setPage]);
+  }, [search, setSearch, setPage]);
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {

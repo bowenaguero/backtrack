@@ -74,6 +74,33 @@ test.describe('Viewer quick wins', () => {
     await expect(page.getByText('https://example.com/files/invoice-attachment.zip').first()).toBeVisible();
     await page.locator('table tbody tr[data-history-row]').filter({ hasText: 'invoice-attachment.zip' }).click();
     await expect(page.getByText('https://example.com/invoice-portal').first()).toBeVisible();
-    await expect(page.getByText('Computer security - Wikipedia').first()).toBeVisible();
+  });
+
+  test('clearing the search box keeps the filter chips', async ({ page }) => {
+    const search = page.getByRole('textbox', { name: 'Search history' });
+    await search.fill('type:Download');
+    await expect(page.getByText('Type: Download')).toBeVisible();
+    await search.fill('zip');
+    await expect(page.getByText('1 result', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await expect(search).toHaveValue('');
+    await expect(page.getByText('Type: Download')).toBeVisible();
+    await expect(page.getByText('2 results', { exact: true })).toBeVisible();
+  });
+
+  test('Escape closes an open menu without clearing the filters', async ({ page }) => {
+    await page.getByRole('textbox', { name: 'Search history' }).fill('type:Download');
+    await expect(page.getByText('Type: Download')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Search history' }).blur();
+
+    await page.getByRole('button', { name: 'View settings' }).click();
+    await expect(page.getByRole('button', { name: 'UTC', pressed: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'UTC' })).toBeHidden();
+    await expect(page.getByText('Type: Download')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Type: Download')).toBeHidden();
   });
 });

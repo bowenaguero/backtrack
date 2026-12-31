@@ -2,6 +2,10 @@
 
 import { type RefObject, useEffect, useRef } from 'react';
 
+let openMenus = 0;
+
+export const hasOpenMenu = () => openMenus > 0;
+
 /**
  * Closes an inline menu on Escape or a press outside of it.
  * Attach the returned ref to the element that wraps both the trigger and the panel,
@@ -17,6 +21,7 @@ export function useDismiss<T extends HTMLElement = HTMLDivElement>(open: boolean
 
   useEffect(() => {
     if (!open) return undefined;
+    openMenus += 1;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (root.current?.contains(document.activeElement)) {
@@ -30,6 +35,7 @@ export function useDismiss<T extends HTMLElement = HTMLDivElement>(open: boolean
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onPointer);
     return () => {
+      openMenus -= 1;
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', onPointer);
     };

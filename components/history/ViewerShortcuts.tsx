@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect } from 'react';
+import { hasOpenMenu } from '@/hooks/useDismiss';
+import { clearQueryText } from '@/lib/query';
 import { useHistoryData, useHistoryFilters, useHistoryPagination } from './context/HistoryContext';
 
 export default function ViewerShortcuts() {
   const { totalCount } = useHistoryData();
-  const { clearFilters, setSearch } = useHistoryFilters();
+  const { search, clearFilters, setSearch } = useHistoryFilters();
   const { page, setPage, itemsPerPage } = useHistoryPagination();
 
   useEffect(() => {
@@ -23,9 +25,9 @@ export default function ViewerShortcuts() {
       }
 
       if (event.key === 'Escape') {
-        if (document.querySelector('dialog[open], [role="menu"]')) return;
+        if (hasOpenMenu() || document.querySelector('dialog[open], [role="menu"]')) return;
         if (target instanceof HTMLElement && target.id === 'history-search') {
-          setSearch('');
+          setSearch(clearQueryText(search));
           target.blur();
           return;
         }
@@ -45,9 +47,9 @@ export default function ViewerShortcuts() {
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [clearFilters, itemsPerPage, page, setPage, setSearch, totalCount]);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [clearFilters, itemsPerPage, page, search, setPage, setSearch, totalCount]);
 
   return null;
 }
