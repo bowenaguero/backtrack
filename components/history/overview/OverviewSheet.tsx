@@ -54,7 +54,7 @@ function Skeleton() {
 function Headline({ overview, habits, zone }: { overview: Overview; habits: Habits; zone: TimeZoneMode }) {
   const top = overview.topSites[0];
   const parts: string[] = [];
-  if (top) parts.push(`Mostly ${top.host}`);
+  if (top) parts.push(`Top site: ${top.host}`);
   if (habits.busiestHour != null && habits.busiestWeekday != null) {
     parts.push(`most active around ${hourLabel(habits.busiestHour)} on ${WEEKDAYS[habits.busiestWeekday]}s`);
   }

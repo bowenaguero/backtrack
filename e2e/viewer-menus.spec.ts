@@ -43,6 +43,23 @@ test.describe('Viewer menus dismiss', () => {
     await expect(trigger).toBeFocused();
   });
 
+  test('keeps the range when a date field is cleared while editing', async ({ page }) => {
+    await page.getByRole('button', { name: /^Date range/ }).click();
+    await page.getByRole('button', { name: 'Custom' }).click();
+    const from = page.getByRole('textbox', { name: 'From', exact: true });
+    const to = page.getByRole('textbox', { name: 'To', exact: true });
+    await from.fill('2026-01-10');
+    await to.fill('2026-01-15');
+    await expect(page).toHaveURL(/from=2026-01-10&to=2026-01-15/);
+
+    await from.fill('');
+    await expect(from).toHaveValue('');
+    await expect(page).toHaveURL(/from=2026-01-10&to=2026-01-15/);
+
+    await from.fill('2026-01-12');
+    await expect(page).toHaveURL(/from=2026-01-12&to=2026-01-15/);
+  });
+
   test('closes the filters popover on an outside press', async ({ page, isMobile }) => {
     test.skip(Boolean(isMobile), 'Filters are a bottom sheet on a phone');
     const trigger = page.getByRole('button', { name: 'Filters' }).first();
