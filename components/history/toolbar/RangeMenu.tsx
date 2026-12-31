@@ -25,6 +25,30 @@ function rangeLabel(span: string | null, startDate: Date | null, endDate: Date |
   return 'All';
 }
 
+function DateField({ label, value, onCommit }: { label: string; value: string; onCommit: (value: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    setDraft(value);
+  }
+
+  return (
+    <label className="flex flex-col gap-1 text-xs font-medium text-[#d4d4d8]">
+      {label}
+      <input
+        type="date"
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          if (event.target.value) onCommit(event.target.value);
+        }}
+        className="min-h-11 rounded-md border border-white/20 bg-[#1c1c22] px-2 text-sm text-[#f4f4f5] [color-scheme:dark] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4d4d8]"
+      />
+    </label>
+  );
+}
+
 export default function RangeMenu() {
   const [open, setOpen] = useState(false);
   const { span, setSpan, startDate, endDate, setDateBounds, timeWindow } = useHistoryFilters();
@@ -98,24 +122,8 @@ export default function RangeMenu() {
           </button>
           {span === 'custom' && (
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <label className="flex flex-col gap-1 text-xs font-medium text-[#d4d4d8]">
-                From
-                <input
-                  type="date"
-                  value={fromKey}
-                  onChange={(event) => commit(event.target.value, toKey)}
-                  className="min-h-11 rounded-md border border-white/20 bg-[#1c1c22] px-2 text-sm text-[#f4f4f5] [color-scheme:dark] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4d4d8]"
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-xs font-medium text-[#d4d4d8]">
-                To
-                <input
-                  type="date"
-                  value={toKey}
-                  onChange={(event) => commit(fromKey, event.target.value)}
-                  className="min-h-11 rounded-md border border-white/20 bg-[#1c1c22] px-2 text-sm text-[#f4f4f5] [color-scheme:dark] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4d4d8]"
-                />
-              </label>
+              <DateField label="From" value={fromKey} onCommit={(value) => commit(value, toKey)} />
+              <DateField label="To" value={toKey} onCommit={(value) => commit(fromKey, value)} />
             </div>
           )}
         </div>
