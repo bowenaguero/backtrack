@@ -5,7 +5,7 @@ import type { SendToLink } from '@/lib/send-to';
 import { Check, ChevronRight, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { DETAIL_CHARS, TIP_CHARS, clip } from '@/lib/clip';
+import { DETAIL_CHARS, TIP_CHARS, clip, showDirectionControls } from '@/lib/clip';
 import { IconTooltip } from '@/components/ui/close-button';
 import LookUp from './LookUp';
 
@@ -33,7 +33,7 @@ export function LongValue({ value, mono }: { value: string; mono: boolean }) {
           all ? 'max-h-60 overflow-y-auto rounded-sm border border-white/10 bg-black/20 p-2 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-200' : ''
         }`}
       >
-        {all || !long ? value : clip(value, DETAIL_CHARS)}
+        {all || !long ? showDirectionControls(value) : clip(value, DETAIL_CHARS)}
       </span>
       {long && (
         <button

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clip } from './clip';
+import { clip, showDirectionControls } from './clip';
 
 describe('clip', () => {
   it('leaves short text alone', () => {
@@ -11,5 +11,12 @@ describe('clip', () => {
   });
   it('does not split a surrogate pair', () => {
     expect(clip('a😀b', 2)).toBe('a…');
+  });
+  it('shows direction overrides instead of applying them', () => {
+    expect(clip('invoice\u202egpj.exe', 50)).toBe('invoice‹U+202E›gpj.exe');
+    expect(showDirectionControls('a\u2066b\u2069\u200f')).toBe('a‹U+2066›b‹U+2069›‹U+200F›');
+  });
+  it('leaves ordinary right-to-left text alone', () => {
+    expect(showDirectionControls('שלום עולם')).toBe('שלום עולם');
   });
 });
