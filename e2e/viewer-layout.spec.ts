@@ -34,6 +34,19 @@ test.describe('Viewer layout and accessibility', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Browser history');
   });
 
+  test('scrolls an opened row into view when its detail would fall below the fold', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 700 });
+    const rows = page.locator('table tbody tr[data-history-row]');
+    const last = rows.nth((await rows.count()) - 1);
+    await last.scrollIntoViewIfNeeded();
+    await last.click();
+    const detail = page.locator('table tbody tr[aria-level="2"]');
+    await expect(detail).toBeVisible();
+    await expect
+      .poll(() => detail.evaluate((node) => node.getBoundingClientRect().bottom <= window.innerHeight))
+      .toBe(true);
+  });
+
   test('rows use treegrid semantics for expansion', async ({ page }) => {
     await expect(page.getByRole('treegrid', { name: 'Browser history' })).toBeVisible();
     const first = page.locator('table tbody tr[data-history-row]').first();
