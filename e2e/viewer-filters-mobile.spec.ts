@@ -17,7 +17,7 @@ test.describe('Mobile filters sheet', () => {
     await waitForTableLoad(page);
   });
 
-  test('every control changes the results, and reset restores them', async ({ page }) => {
+  test('every control changes the results, and clear all restores them', async ({ page }) => {
     const newestDay = (await page.locator('article').first().innerText()).match(/\d{4}-\d{2}-\d{2}/)![0];
 
     await page.getByRole('button', { name: 'View settings' }).tap();
@@ -48,7 +48,7 @@ test.describe('Mobile filters sheet', () => {
     await expect.poll(() => listedCount(page)).toBeLessThan(weekCount);
     expect(await listedCount(page)).toBeGreaterThan(0);
 
-    await page.getByRole('button', { name: 'All' }).tap();
+    await page.getByRole('button', { name: 'All', exact: true }).tap();
     await expect.poll(() => listedCount(page)).toBe(26);
 
     const sheet = await openFilters(page);
@@ -86,14 +86,15 @@ test.describe('Mobile filters sheet', () => {
     await expect(page.getByRole('button', { name: /Filters/ }).first()).toContainText('1');
 
     await openFilters(page);
-    await sheet.getByRole('button', { name: 'Reset filters' }).tap();
+    await sheet.getByRole('button', { name: 'Clear all' }).tap();
     await expect(sheet.getByRole('button', { name: 'Show 26 results' })).toBeVisible();
     await sheet.getByRole('button', { name: 'Show 26 results' }).tap();
     await expect(sheet).toBeHidden();
-    await expect(page.locator('article')).toHaveCount(15);
+    // Clear all drops filters, not preferences: page size and sort stay as chosen.
+    await expect(page.locator('article')).toHaveCount(26);
     await expect(page.locator('article').first()).toContainText('UTC');
     await expect(page.getByRole('button', { name: 'Date range, All' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '15 per page' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '50 per page' })).toBeVisible();
   });
 
   test('the filters sheet does not stretch the results row', async ({ page }) => {

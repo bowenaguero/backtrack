@@ -25,9 +25,7 @@ export {
   ToolBar,
   SearchBar,
   FilterBy,
-  DateRangePicker,
   SortBy,
   ItemsPerPage,
   EventTypeFilter,
-  RangeSliderFilter,
 } from './toolbar';

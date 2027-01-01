@@ -17,6 +17,7 @@ import NotesFilter from './NotesFilter';
 import SeenOnceSwitch from './SeenOnceSwitch';
 import { TimeChecksFilter } from '../timechecks';
 import VisitSourceFilter, { hasOtherSources } from './VisitSourceFilter';
+import { useClearAll } from '@/hooks/useClearAll';
 import { useVisitSources } from '@/hooks/useVisitSources';
 
 const SHEET_ID = 'mobile-filters';
@@ -52,11 +53,10 @@ function FilterBadge({ count }: { count: number }) {
   );
 }
 
+// The badge counts the filters set in this menu, read from the same list the chips use.
 function useActiveFilterCount() {
-  const { filteredEventTypes, seen, mark, odd, src } = useHistoryFilters();
-  return (
-    (filteredEventTypes.value || []).length + (seen != null ? 1 : 0) + (mark ? 1 : 0) + (odd ? 1 : 0) + (src ? 1 : 0)
-  );
+  const { activeFilters } = useHistoryFilters();
+  return activeFilters.filter((filter) => filter.menu).length;
 }
 
 const FilterBy = memo(function FilterBy({ variant = 'desktop' }: { variant?: 'desktop' | 'mobile' | 'sheet' }) {
@@ -64,12 +64,10 @@ const FilterBy = memo(function FilterBy({ variant = 'desktop' }: { variant?: 'de
   const {
     filteredEventTypes,
     setFilteredEventTypes,
-    sortBy,
-    seen,
-    span,
-    resetListing,
+    canClear,
   } = useHistoryFilters();
-  const { setPage, itemsPerPage } = useHistoryPagination();
+  const clearAll = useClearAll();
+  const { setPage } = useHistoryPagination();
   const [open, setOpen] = useState(false);
   const dialogRef = useRef(null);
   useDialogMotion(dialogRef);
@@ -78,7 +76,6 @@ const FilterBy = memo(function FilterBy({ variant = 'desktop' }: { variant?: 'de
     [filteredEventTypes],
   );
   const activeCount = useActiveFilterCount();
-  const narrowed = activeCount > 0 || sortBy !== 'desc' || itemsPerPage !== 15 || seen != null || Boolean(span);
 
   const root = useDismiss(open, () => setOpen(false));
 
@@ -134,13 +131,13 @@ const FilterBy = memo(function FilterBy({ variant = 'desktop' }: { variant?: 'de
               <Button
                 type="button"
                 variant="ghost"
-                onClick={resetListing}
-                disabled={!narrowed}
-                title="Clear event types, the date range, the host limit, sort, and page size"
+                onClick={clearAll}
+                disabled={!canClear}
+                title="Clear the search and every filter. Sort and page size stay."
                 className="h-11 px-2 text-[#f4f4f5] hover:bg-white/10 disabled:text-[#8a8a96]"
               >
                 <RotateCcw className="size-4" aria-hidden="true" />
-                Reset filters
+                Clear all
               </Button>
               <CloseButton
                 label="Close filters"
@@ -226,7 +223,7 @@ function FilterSections({
           size={size}
         />
       </Section>
-      <Section title="Hosts">
+      <Section title="Rare hosts">
         <SeenOnceSwitch />
       </Section>
       <Section title="Notes">

@@ -19,6 +19,13 @@ import {
   storeTimeZone,
 } from '@/lib/time';
 import { parseViewState, serializeViewState } from '@/lib/view-state';
+import {
+  type ActiveFilter,
+  clearAllPatch,
+  emptyRanges,
+  deriveActiveFilters,
+  hasAnythingToClear as anythingToClear,
+} from '@/lib/active-filters';
 import { type QueryField, appendClause } from '@/lib/query';
 import { pivotBounds } from '@/lib/chains';
 import { zoneDayKey } from '@/lib/timeline';
@@ -81,7 +88,6 @@ interface HistoryFilters {
   setSrc: (value: string) => void;
   prof: string;
   setProf: (value: string) => void;
-  resetListing: () => void;
   filteredEventTypes: { value: string[] };
   setFilteredEventTypes: (value?: { value: string[] }) => void;
   rangeFilters: RangeFilters;
@@ -91,7 +97,10 @@ interface HistoryFilters {
   once: boolean;
   setOnce: (value: boolean) => void;
   showField: (field: QueryField, value: string) => void;
-  clearFilters: () => void;
+  clearFilters: () => string;
+  activeFilters: ActiveFilter[];
+  canClear: boolean;
+  applyFilterPatch: (patch: Partial<ViewState>) => void;
   timeZone: TimeZoneMode;
   setTimeZone: (value: TimeZoneMode) => void;
 }
@@ -143,7 +152,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     () => '',
   );
   const timeZone = useSyncExternalStore<TimeZoneMode>(subscribeTimeZone, readStoredTimeZone, () => 'utc');
-  const { version: storedIocVersion } = useIocs();
+  const { version: storedIocVersion, total: iocTotal } = useIocs();
   useLoadIocs();
   const { version: storedAnnotationVersion } = useAnnotations();
   useLoadAnnotations();
@@ -151,6 +160,11 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     () => parseViewState(new URLSearchParams(locationSearch)),
     [locationSearch],
   );
+  const activeFilters = useMemo(
+    () => deriveActiveFilters(view, { iocTotal, timeZone }),
+    [view, iocTotal, timeZone],
+  );
+  const canClear = useMemo(() => anythingToClear(view, activeFilters), [view, activeFilters]);
   const [, startTransition] = useTransition();
   const [currentItems, setCurrentItems] = useState<HistoryRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -263,7 +277,6 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     (time: number, minutes: number) => {
       const previous = window.location.search;
       const { start, end } = pivotBounds(time, minutes);
-      const empty = parseViewState(new URLSearchParams());
       writeView({
         ...timeWindowPatch(start, end),
         q: '',
@@ -274,7 +287,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
         odd: '',
         src: '',
         prof: '',
-        ranges: empty.ranges,
+        ranges: emptyRanges(),
       });
       return previous;
     },
@@ -303,26 +316,6 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     const next = Math.max(1, Math.floor(Number(value)) || 1);
     writeView({ seen: next, page: 1 });
   }, []);
-  const resetListing = useCallback(
-    () => writeView({
-      types: [],
-      from: null,
-      to: null,
-      span: null,
-      win: null,
-      seen: null,
-      ioc: false,
-      mark: '',
-      odd: '',
-      src: '',
-      prof: '',
-      once: false,
-      sort: 'desc',
-      per: 15,
-      page: 1,
-    }),
-    [],
-  );
   const setFilteredEventTypes = useCallback(
     (value?: { value: string[] }) => writeView({ types: value?.value || [], page: 1 }),
     [],
@@ -342,26 +335,11 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     const current = parseViewState(new URLSearchParams(window.location.search));
     writeView({ q: appendClause(current.q, field, value), page: 1 });
   }, []);
+  const applyFilterPatch = useCallback((patch: Partial<ViewState>) => writeView({ ...patch, page: 1 }), []);
   const clearFilters = useCallback(() => {
-    const empty = parseViewState(new URLSearchParams());
-    writeView({
-      q: '',
-      types: [],
-      from: null,
-      to: null,
-      span: null,
-      win: null,
-      seen: null,
-      ioc: false,
-      mark: '',
-      odd: '',
-      src: '',
-      prof: '',
-      ranges: empty.ranges,
-      sort: 'desc',
-      per: 15,
-      page: 1,
-    });
+    const previous = window.location.search;
+    writeView(clearAllPatch());
+    return previous;
   }, []);
   const setTimeZone = useCallback((value: TimeZoneMode) => {
     storeTimeZone(value);
@@ -412,7 +390,6 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       setSrc,
       prof: view.prof,
       setProf,
-      resetListing,
       filteredEventTypes,
       setFilteredEventTypes,
       rangeFilters: view.ranges,
@@ -423,6 +400,9 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       setOnce,
       showField,
       clearFilters,
+      activeFilters,
+      canClear,
+      applyFilterPatch,
       timeZone,
       setTimeZone,
     }),
@@ -452,7 +432,6 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       setSrc,
       view.prof,
       setProf,
-      resetListing,
       filteredEventTypes,
       setFilteredEventTypes,
       view.ranges,
@@ -462,6 +441,9 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       setOnce,
       showField,
       clearFilters,
+      activeFilters,
+      canClear,
+      applyFilterPatch,
       timeZone,
       setTimeZone,
     ],

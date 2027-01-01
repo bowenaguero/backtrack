@@ -86,10 +86,10 @@ const ToolBar = memo(function ToolBar() {
             <MoreMenu />
           </div>
         </div>
+        <FilterChips />
       </div>
       <TimeWarningsButton variant="mobile" />
       <ProfileStrip />
-      <FilterChips />
       <InvestigationDialogs />
       <Timeline />
       <FilterBy variant="sheet" />
