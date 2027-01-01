@@ -28,6 +28,8 @@ import ViewerShortcuts from '../ViewerShortcuts';
 import CommandPalette from '../CommandPalette';
 
 // Hoisted static component - avoids recreation on parent re-renders
+import { useClearAll } from '@/hooks/useClearAll';
+
 function ClearFiltersButton({ onClick }: { onClick: () => void }) {
   return (
     <Button
@@ -37,7 +39,7 @@ function ClearFiltersButton({ onClick }: { onClick: () => void }) {
       className="mt-4 h-11 border-white/20 bg-transparent text-gray-100 hover:bg-white/10"
     >
       <FunnelX className="size-4" aria-hidden="true" />
-      Clear filters
+      Clear all filters
     </Button>
   );
 }
@@ -109,7 +111,8 @@ function EmptyMessage({ iocOnly }: { iocOnly: boolean }) {
 
 function HistoryTableContent() {
   const { currentItems, totalCount, searching, queryMs, searchReady } = useHistoryData();
-  const { clearFilters, sortBy, setSortBy, iocOnly } = useHistoryFilters();
+  const { sortBy, setSortBy, iocOnly } = useHistoryFilters();
+  const clearAll = useClearAll();
   const { page, setPage, itemsPerPage } = useHistoryPagination();
   const [focused, setFocused] = useState({ page, index: 0 });
   const tabbableIndex = focused.page === page ? focused.index : 0;
@@ -192,7 +195,7 @@ function HistoryTableContent() {
         {totalCount === 0 && !searching && (
           <div className="px-4 py-10 text-center">
             <EmptyMessage iocOnly={iocOnly} />
-            <ClearFiltersButton onClick={clearFilters} />
+            <ClearFiltersButton onClick={clearAll} />
           </div>
         )}
       </div>
@@ -212,7 +215,7 @@ function HistoryTableContent() {
         ) : totalCount === 0 ? (
           <div className="rounded-lg border border-white/8 px-4 py-8 text-center">
             <EmptyMessage iocOnly={iocOnly} />
-            <ClearFiltersButton onClick={clearFilters} />
+            <ClearFiltersButton onClick={clearAll} />
           </div>
         ) : (
           currentItems.map((item, index) => (

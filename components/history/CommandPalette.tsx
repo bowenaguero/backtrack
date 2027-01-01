@@ -30,10 +30,13 @@ import {
   Trash2,
 } from 'lucide-react';
 
+import { useClearAll } from '@/hooks/useClearAll';
+
 export default function CommandPalette() {
   const [open, setOpen] = useState(false);
-  const { clearFilters, setSortBy, setSeen, seen, timeZone, showField } = useHistoryFilters();
+  const { setSortBy, setSeen, seen, timeZone, showField } = useHistoryFilters();
   const { page, setPage } = useHistoryPagination();
+  const clearAll = useClearAll();
   const { density, setDensity } = useDensity();
   const router = useRouter();
 
@@ -78,7 +81,7 @@ export default function CommandPalette() {
           <PaletteItem icon={Search} onSelect={() => run(() => document.getElementById('history-search')?.focus())}>
             Focus the search box
           </PaletteItem>
-          <PaletteItem icon={Eraser} onSelect={() => run(clearFilters)}>
+          <PaletteItem icon={Eraser} onSelect={() => run(clearAll)}>
             Clear filters and search
           </PaletteItem>
           <PaletteItem

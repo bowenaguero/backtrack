@@ -5,9 +5,12 @@ import { hasOpenMenu } from '@/hooks/useDismiss';
 import { clearQueryText } from '@/lib/query';
 import { useHistoryData, useHistoryFilters, useHistoryPagination } from './context/HistoryContext';
 
+import { useClearAll } from '@/hooks/useClearAll';
+
 export default function ViewerShortcuts() {
   const { totalCount } = useHistoryData();
-  const { search, clearFilters, setSearch } = useHistoryFilters();
+  const { search, canClear, setSearch } = useHistoryFilters();
+  const clearAll = useClearAll();
   const { page, setPage, itemsPerPage } = useHistoryPagination();
 
   useEffect(() => {
@@ -31,7 +34,7 @@ export default function ViewerShortcuts() {
           target.blur();
           return;
         }
-        if (!typing) clearFilters();
+        if (!typing && canClear) clearAll();
         return;
       }
 
@@ -49,7 +52,7 @@ export default function ViewerShortcuts() {
 
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [clearFilters, itemsPerPage, page, search, setPage, setSearch, totalCount]);
+  }, [canClear, clearAll, itemsPerPage, page, search, setPage, setSearch, totalCount]);
 
   return null;
 }
