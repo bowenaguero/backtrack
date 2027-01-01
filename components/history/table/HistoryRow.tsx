@@ -1,6 +1,6 @@
 'use client';
 
-import { type KeyboardEvent, memo, useState } from 'react';
+import { type KeyboardEvent, memo, useEffect, useRef, useState } from 'react';
 import { GeistMono } from 'geist/font/mono';
 import { TableCell, TableRow } from '../../ui/table';
 import { formatTimestamp } from '@/lib/time';
@@ -39,10 +39,15 @@ const HistoryRow = memo(function HistoryRow({
   const profile = useRowProfile(item);
   const annotation = useAnnotation(item);
   const [open, setOpen] = useState(false);
+  const detailRef = useRef<HTMLTableRowElement>(null);
   const when = formatTimestamp(item.visitTime, timeZone);
   const pad = density === 'comfortable' ? 'py-2.5' : 'py-1.5';
   const title = (showsSearches(search, filteredEventTypes.value) && searchTermOf(item)) || rowTitle(item);
   const target = rowTarget(item);
+
+  useEffect(() => {
+    if (open) detailRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
 
   const toggle = () => setOpen((value) => !value);
 
@@ -118,7 +123,7 @@ const HistoryRow = memo(function HistoryRow({
         </TableCell>
       </TableRow>
       {open && (
-        <TableRow aria-level={2} className="border-white/10 bg-[#141418] hover:bg-[#141418]">
+        <TableRow ref={detailRef} aria-level={2} className="border-white/10 bg-[#141418] hover:bg-[#141418]">
           <TableCell colSpan={4} className="whitespace-normal bg-[#141418] px-4 py-3 align-top">
             <RowDetail item={item} />
           </TableCell>
