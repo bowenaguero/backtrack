@@ -1,3 +1,4 @@
+import { summaryFiles } from '@/lib/upload-summary';
 import db from './db';
 import {
   type AnnotatedRow,
@@ -81,9 +82,10 @@ export async function clearAnnotations() {
   await db.annotations.clear();
 }
 
-export function downloadFindings(zone: TimeZoneMode) {
+export async function downloadFindings(zone: TimeZoneMode) {
   const stamp = new Date().toISOString().slice(0, 10);
-  downloadTextFile(`findings-${stamp}.md`, findingsMarkdown(state.items, zone), 'text/markdown');
+  const files = summaryFiles(await db.summary.get('current'));
+  downloadTextFile(`findings-${stamp}.md`, findingsMarkdown(state.items, zone, new Date(), files), 'text/markdown');
 }
 
 export async function replaceAnnotations(items: Annotation[]) {

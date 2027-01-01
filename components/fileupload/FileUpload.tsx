@@ -8,6 +8,7 @@ import TrackProgress from '@/components/fileupload/TrackProgress';
 import { GettingStartedLink } from '@/components/guide';
 import SampleMenu, { type SampleChoice } from '@/components/fileupload/SampleMenu';
 import ProfileChooser from '@/components/fileupload/ProfileChooser';
+import ReplaceDialog from '@/components/fileupload/ReplaceDialog';
 import InvestigationDialogs from '@/components/history/toolbar/InvestigationDialogs';
 import { Button } from '@/components/ui/button';
 import useHasStoredHistory from '@/hooks/useHasStoredHistory';
@@ -18,10 +19,9 @@ import { describeOpened, openLightInvestigation, restoreSessions } from '@/lib/i
 import { liveProfiles } from '@/lib/profiles';
 import { looksLikeInvestigation } from '@/lib/investigation';
 import { isGzipHeader } from '@/lib/session-file';
-import { pickQuip } from '@/lib/start-over-quips';
 import { getUploadStatus } from '@/lib/upload-status';
 import { cn } from '@/lib/utils';
-import { formatFileSize, guessBrowserLabel, isAlreadyAdded, stageLabel } from '@/lib/upload-summary';
+import { formatFileSize, guessBrowserLabel, describeCounts, isAlreadyAdded, stageLabel } from '@/lib/upload-summary';
 import {
   type DetectedProfile,
   type ProfileEntry,
@@ -125,7 +125,9 @@ const FileUpload = memo(function FileUpload() {
   const [restore, setRestore] = useState<{ name: string; percent: number } | null>(null);
   const [notice, setNotice] = useState('');
   const [noticeFading, setNoticeFading] = useState(false);
-  const lastQuip = useRef<string>(undefined);
+  // A drop that is waiting for a yes, because it would replace what is open.
+  const [pending, setPending] = useState<{ files: File[]; folder: boolean; canAdd: boolean } | null>(null);
+  const draggedIn = useRef(false);
   const fromRecents = useRef(false);
   const recentId = useRef<string | undefined>(undefined);
 
@@ -161,12 +163,13 @@ const FileUpload = memo(function FileUpload() {
   }, [noticeFading]);
 
   const router = useRouter();
-  const openSaved = useCallback(async (file: Blob & { name?: string }, session: boolean) => {
+  const openSaved = useCallback(async (file: Blob & { name?: string }, session: boolean, add = false) => {
     setFileMeta(null);
     const fileName = file.name ?? 'Saved session';
     if (session) setRestore({ name: fileName, percent: 2 });
     const result = session
       ? await restoreSessions([{ blob: file, name: fromRecents.current ? fileName : '', id: recentId.current }], {
+          add,
           onProgress: (rows, total) =>
             setRestore({ name: fileName, percent: Math.min(98, 2 + (rows / Math.max(total, 1)) * 96) }),
         })
@@ -221,7 +224,7 @@ const FileUpload = memo(function FileUpload() {
 
       const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
       if (isGzipHeader(header) || (isJsonHeader(header) && looksLikeInvestigation(await file.slice(0, 512).text()))) {
-        await openSaved(file, isGzipHeader(header));
+        await openSaved(file, isGzipHeader(header), options?.append);
         return;
       }
       if (file.size === 0) {
@@ -303,10 +306,8 @@ const FileUpload = memo(function FileUpload() {
     [readProfile],
   );
 
-  const onDrop = useCallback(
-    async (acceptedFiles: File[]) => {
-      const folder = droppedFolder.current;
-      droppedFolder.current = false;
+  const openDropped = useCallback(
+    async (acceptedFiles: File[], folder: boolean) => {
       if (acceptedFiles.length === 0) {
         setNotice('');
         setLocalError(
@@ -338,6 +339,7 @@ const FileUpload = memo(function FileUpload() {
   const getFilesFromEvent = useCallback(async (event: unknown) => {
     const evt = event as Event & { dataTransfer?: DataTransfer | null; target?: EventTarget | null };
     if (evt.type === 'drop' && evt.dataTransfer) {
+      draggedIn.current = true;
       const dropped = await filesFromDrop(evt.dataTransfer);
       droppedFolder.current = dropped.folder;
       return dropped.files;
@@ -394,12 +396,41 @@ const FileUpload = memo(function FileUpload() {
     isLoading,
     savedSummary,
   });
+  const onDrop = useCallback(
+    async (acceptedFiles: File[]) => {
+      const folder = droppedFolder.current;
+      const dragged = draggedIn.current;
+      droppedFolder.current = false;
+      draggedIn.current = false;
+      // The dropzone stays live while a save runs, so a drop is taken and ignored
+      // rather than handed to the browser, which would leave the page.
+      if (locked) return;
+      if (!dragged || !showingFile || acceptedFiles.length === 0) {
+        await openDropped(acceptedFiles, folder);
+        return;
+      }
+      let canAdd = false;
+      if (!folder && acceptedFiles.length === 1) {
+        const [file] = acceptedFiles;
+        const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+        const notesOnly = isJsonHeader(header) && looksLikeInvestigation(await file.slice(0, 512).text());
+        if (notesOnly) {
+          await openDropped(acceptedFiles, folder);
+          return;
+        }
+        canAdd = isSqliteHeader(header) || isJsonHeader(header) || isGzipHeader(header);
+      }
+      setPending({ files: acceptedFiles, folder, canAdd });
+    },
+    [openDropped, showingFile, locked],
+  );
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     onDrop,
     getFilesFromEvent,
     multiple: true,
-    disabled: locked,
-    noClick: false,
+    // A loaded card holds buttons and text; clicking it must not start a new import.
+    noClick: showingFile || locked,
+    noKeyboard: showingFile || locked,
   });
 
   const chooseAnother = () => {
@@ -433,8 +464,7 @@ const FileUpload = memo(function FileUpload() {
     setFileMeta(null);
     setLocalError(null);
     setNoticeFading(false);
-    lastQuip.current = pickQuip(lastQuip.current);
-    setNotice(lastQuip.current);
+    setNotice('Cleared from this browser.');
   };
 
   const handleCancelSave = async () => {
@@ -461,29 +491,92 @@ const FileUpload = memo(function FileUpload() {
   }, [showSaved, succeeded]);
   const dropzoneHeight = showingFile
     ? 'min-h-[220px] px-3 py-6 sm:px-5'
-    : 'h-[200px] sm:h-[250px] md:h-[300px]';
+    : failed || empty
+      ? 'min-h-[250px] py-5 md:min-h-[280px]'
+      : 'h-[200px] sm:h-[250px] md:h-[280px]';
+  const choosing = Boolean(choices) && !parsing;
+  // One region that is always on the page, so each step is announced as its text changes.
+  const announcement = parsing
+    ? 'Reading files'
+    : choosing
+      ? `${choices!.length} profiles found. Choose one.`
+      : saving
+        ? 'Saving history'
+        : showSaved && succeeded
+          ? `Done. ${describeCounts(displaySummary)} loaded.`
+          : '';
+  const cancelChoices = () => {
+    setChoices(null);
+    requestAnimationFrame(() => {
+      if (viewRef.current) viewRef.current.focus();
+      else document.querySelector<HTMLElement>('[data-drag-active]')?.focus();
+    });
+  };
+  const restoredAt = showSaved && !summary ? savedSummary?.importedAt : undefined;
+  const problem = (
+    <div
+      role={failed ? 'alert' : undefined}
+      onClick={(event) => event.stopPropagation()}
+      className="flex w-full cursor-default flex-col items-center gap-2 text-center"
+    >
+      <FileWarning className="size-8 text-red-300" aria-hidden="true" />
+      <p className="text-sm font-medium text-gray-100">
+        {failed ? localError?.title || 'This file could not be read' : 'This file has no history rows.'}
+      </p>
+      <p className="max-w-sm text-sm text-balance text-gray-300">
+        {failed
+          ? localError?.detail || error?.message || 'Choose a History, places.sqlite, or History.db file.'
+          : 'The history may have been cleared, or this is a different database.'}
+      </p>
+      {fileMeta && (
+        <p className="max-w-full truncate text-xs text-gray-400" title={fileMeta.name}>
+          <span translate="no">{fileMeta.name}</span> · {formatFileSize(fileMeta.size)}
+          {fileMeta.browser ? ` · ${fileMeta.browser}` : ''}
+        </p>
+      )}
+      <Button variant="secondary" onClick={chooseAnother} className="mt-1 h-11">
+        <FolderOpen className="size-4" aria-hidden="true" />
+        Choose another file
+      </Button>
+    </div>
+  );
 
   return (
     <div className="flex w-full max-w-[340px] flex-col items-center gap-4 sm:max-w-[400px] md:max-w-[720px]">
+      <p role="status" className="sr-only">{announcement}</p>
+
+      {showingFile && (failed || empty) && !choosing && (
+        <div className="w-full rounded-lg border border-red-400/70 bg-[#1a1a1e] p-4 md:w-[500px]">{problem}</div>
+      )}
+
       <m.div
-        {...getRootProps({ 'aria-label': 'Upload browser history file or profile folder' })}
+        {...getRootProps({
+          ...(showingFile
+            ? { role: 'region', 'aria-label': 'Loaded history' }
+            : { 'aria-label': 'Upload browser history file or profile folder' }),
+        })}
         data-drag-active={isDragActive ? 'true' : 'false'}
         animate={{ scale: isDragActive ? 1.015 : 1, y: isDragActive ? -2 : 0 }}
         transition={{ type: 'spring', duration: 0.2, bounce: 0.16 }}
         className={cn(
-          'flex w-full items-center justify-center rounded-lg border-2 border-dashed transition-colors duration-200 focus-within:border-gray-300 aria-disabled:cursor-default aria-disabled:hover:border-dashed aria-disabled:hover:bg-transparent md:w-[500px]',
-          locked ? 'cursor-default' : 'cursor-pointer',
+          'relative flex w-full items-center justify-center rounded-lg bg-[#1a1a1e]/95 outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-gray-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#18181b] md:w-[500px]',
+          showingFile || parsing ? 'border border-white/25' : 'border-2 border-dashed border-gray-400',
+          locked || showingFile ? 'cursor-default' : 'cursor-pointer hover:border-blue-400 hover:bg-gray-900',
           dropzoneHeight,
-          showingFile ? 'border-white/15' : 'border-gray-500',
           (failed || empty) && 'border-red-400/70',
-          !locked && showingFile && 'hover:border-white/30',
-          !locked && !showingFile && 'hover:border-blue-500 hover:bg-gray-900',
-          isDragActive &&
-            'border-white bg-white/[0.04] shadow-[0_0_0_1px_rgba(255,255,255,0.35),0_10px_28px_rgba(0,0,0,0.35)]',
+          isDragActive && 'border-white shadow-[0_0_0_1px_rgba(255,255,255,0.35),0_10px_28px_rgba(0,0,0,0.35)]',
+          choosing && 'hidden',
         )}
         aria-disabled={locked || undefined}
       >
-        <input {...getInputProps({ 'aria-label': 'Upload browser history file or profile folder' })} />
+        <input {...getInputProps({ 'aria-hidden': true })} />
+        {isDragActive && showingFile && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-white bg-[#18181b]">
+            <Upload className="size-10 text-gray-100" aria-hidden="true" />
+            <p className="text-sm text-gray-100">Drop to replace what’s open</p>
+            <p className="text-xs text-gray-400">You’ll be asked to confirm</p>
+          </div>
+        )}
         <m.div
           key={parsing ? 'parsing' : showingFile ? 'ready' : 'idle'}
           initial={{ opacity: 0, y: 4 }}
@@ -499,9 +592,10 @@ const FileUpload = memo(function FileUpload() {
             />
           ) : parsing ? (
             <div className="w-full max-w-sm">
-              <p className="truncate text-sm text-gray-200" translate="no">{restore?.name ?? fileMeta?.name}</p>
+              <p className="truncate font-mono text-sm text-gray-200" translate="no">{restore?.name ?? fileMeta?.name}</p>
               <div
                 role="progressbar"
+                aria-label="Reading"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Math.round(shownPercent)}
@@ -513,40 +607,56 @@ const FileUpload = memo(function FileUpload() {
                   style={{ transform: `scaleX(${Math.max(shownPercent, 2) / 100})` }}
                 />
               </div>
-              <p className="mt-2 truncate text-sm text-gray-400">
+              <p className="mt-2 truncate text-sm text-gray-300">
+                {!restoring && 'Step 1 of 2 · '}
                 {shownProgress && 'file' in shownProgress && shownProgress.file
                   ? `Reading ${shownProgress.file}…`
                   : stageLabel(shownProgress?.stage ?? '')}
               </p>
+              {shownProgress && 'processedRows' in shownProgress && Boolean(shownProgress.processedRows) && (
+                <p className="font-mono text-xs tabular-nums text-gray-400">
+                  {shownProgress.processedRows!.toLocaleString()} rows
+                </p>
+              )}
             </div>
           ) : failed || empty ? (
-            <>
-              <FileWarning className="size-10 text-red-300" aria-hidden="true" />
-              <p className="text-sm text-gray-300">Drop another file to try again</p>
-            </>
+            problem
           ) : (
             <>
               <Upload className="size-10 text-gray-300" aria-hidden="true" />
-              <p className="text-sm text-gray-400">
+              <p className="text-sm text-gray-200">
                 {isDragActive ? (
                   'Release to read this'
                 ) : (
                   <>
                     <span className="[@media(pointer:coarse)]:hidden">Drop a history file or profile folder</span>
-                    <span className="hidden [@media(pointer:coarse)]:inline">Tap to choose a history file</span>
+                    <span className="hidden [@media(pointer:coarse)]:inline">Tap to choose a history file or zip</span>
                   </>
                 )}
-                <span className="mt-1 block text-xs text-gray-500">Zips and exported sessions work too</span>
+                <span className="mt-1 block text-xs text-gray-400">
+                  <span className="[@media(pointer:coarse)]:hidden">Zips and exported sessions work too</span>
+                  <span className="hidden [@media(pointer:coarse)]:inline">Profile folders need a computer</span>
+                </span>
               </p>
             </>
           )}
         </m.div>
       </m.div>
 
+      {restoredAt && !choosing && (
+        <p className="-mt-2 text-xs text-gray-400">
+          Restored from this browser · loaded{' '}
+          <time dateTime={new Date(restoredAt).toISOString()}>
+            {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(restoredAt))}
+          </time>
+        </p>
+      )}
+
       <div
         className={cn(
           'flex w-full flex-wrap items-start justify-center gap-x-1 gap-y-2 text-sm md:flex-nowrap',
           (saving || showSaved) && 'min-h-[7rem] sm:min-h-11',
+          choosing && 'hidden',
         )}
       >
         {!hideIntro && (
@@ -555,7 +665,7 @@ const FileUpload = memo(function FileUpload() {
             <button
               type="button"
               onClick={chooseFolder}
-              className="group inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm text-gray-400 hover:bg-white/[0.06] hover:text-gray-200 focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:outline-none motion-safe:transition-colors motion-safe:active:scale-[0.98] [@media(pointer:coarse)]:hidden"
+              className="group inline-flex min-h-11 items-center gap-1.5 rounded-md border border-white/25 px-3 text-sm text-gray-100 hover:bg-white/[0.06] hover:text-white focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:outline-none motion-safe:transition-colors motion-safe:active:scale-[0.98] [@media(pointer:coarse)]:hidden"
             >
               <FolderSearch className="size-4" aria-hidden="true" />
               Choose folder
@@ -564,7 +674,7 @@ const FileUpload = memo(function FileUpload() {
           </div>
         )}
         {saving && (
-          <TrackProgress label="Saving history…" saved={save.saved} total={save.total}>
+          <TrackProgress label="Step 2 of 2 · Saving history…" saved={save.saved} total={save.total}>
             <button
               type="button"
               onClick={handleCancelSave}
@@ -575,35 +685,29 @@ const FileUpload = memo(function FileUpload() {
           </TrackProgress>
         )}
         {showSaved && (
-          <div className="grid w-full max-w-sm grid-cols-2 gap-2 sm:flex sm:max-w-none sm:flex-col sm:items-center">
-            <div className="contents sm:flex sm:items-center sm:gap-1">
+          <div className="flex w-full max-w-sm flex-col items-stretch gap-2">
+            <Button asChild className="h-11 w-full">
+              <Link ref={viewRef} href="/viewer">
+                <ArrowRight className="size-4" aria-hidden="true" />
+                {succeeded ? 'View history' : 'View saved history'}
+              </Link>
+            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
               {!manyProfiles && (
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   onClick={() => addInputRef.current?.click()}
-                  className="h-11 border-white/20 bg-transparent text-gray-100 hover:bg-white/[0.06] sm:h-9 sm:border-transparent! sm:bg-transparent! sm:text-xs sm:text-gray-400 sm:shadow-none sm:hover:text-gray-100"
+                  className="h-11 border border-white/15 text-gray-200 hover:bg-white/[0.06] sm:h-9 sm:border-transparent"
                 >
                   <FilePlus2 className="size-4" aria-hidden="true" />
                   Add another file
                 </Button>
               )}
-              <WipeDataButton onWiped={handleWiped} className="h-11 justify-center sm:h-9 sm:text-xs" />
+              <WipeDataButton
+                onWiped={handleWiped}
+                className="h-11 justify-center text-gray-400 hover:text-red-300 sm:h-9"
+              />
             </div>
-            {succeeded ? (
-              <Button asChild className="col-span-2 h-11 order-first sm:col-auto">
-                <Link ref={viewRef} href="/viewer">
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                  View history
-                </Link>
-              </Button>
-            ) : (
-              <Button variant="secondary" asChild className="col-span-2 h-11 order-first sm:col-auto">
-                <Link href="/viewer">
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                  View saved history
-                </Link>
-              </Button>
-            )}
           </div>
         )}
         {showSaved && (
@@ -617,6 +721,21 @@ const FileUpload = memo(function FileUpload() {
         )}
       </div>
 
+      {!hideIntro && !choosing && !failed && !empty && (
+        <div className="-mt-2 max-w-sm text-xs text-balance text-gray-400">
+          <p>Your files are read in this browser and never uploaded.</p>
+          <p className="[@media(pointer:coarse)]:hidden">
+            For a profile folder, close the browser and choose a copy of the folder.
+          </p>
+          <Link
+            href="/getting-started#find-file"
+            className="inline-flex min-h-11 items-center rounded-sm px-2 text-gray-200 underline underline-offset-4 hover:text-white focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:outline-none"
+          >
+            Where is my history file?
+          </Link>
+        </div>
+      )}
+
       {(status === 'save-failed' || status === 'unfinished') && !parsing && (
         <div className="flex w-full flex-col items-center gap-3">
           <p className="max-w-sm text-center text-sm text-gray-300">
@@ -629,12 +748,39 @@ const FileUpload = memo(function FileUpload() {
       )}
 
       {choices && !parsing && (
-        <ProfileChooser profiles={choices} onChoose={loadProfile} onCancel={() => setChoices(null)} />
+        <ProfileChooser profiles={choices} onChoose={loadProfile} onCancel={cancelChoices} />
       )}
+
+      <ReplaceDialog
+        name={
+          pending &&
+          (pending.folder
+            ? 'The dropped folder'
+            : pending.files.length === 1
+              ? pending.files[0].name
+              : `${pending.files.length} files`)
+        }
+        contents={describeCounts(displaySummary)}
+        onCancel={() => setPending(null)}
+        onReplace={() => {
+          const drop = pending!;
+          setPending(null);
+          void openDropped(drop.files, drop.folder);
+        }}
+        onAdd={
+          pending?.canAdd && !manyProfiles && showSaved
+            ? () => {
+                const [file] = pending.files;
+                setPending(null);
+                void readFile(file, { append: true });
+              }
+            : undefined
+        }
+      />
 
       <InvestigationDialogs />
 
-      <div aria-live="polite" className="min-h-6 text-center">
+      <div aria-live="polite" className="min-h-6 text-center empty:hidden">
         {notice && (
           <p
             className={`text-sm text-gray-400 motion-safe:transition-opacity motion-safe:duration-700 ${noticeFading ? 'motion-safe:opacity-0' : ''}`}
@@ -643,52 +789,9 @@ const FileUpload = memo(function FileUpload() {
           </p>
         )}
 
-        {fileMeta && (empty || failed) && (
-          <p className="truncate text-sm text-gray-200" title={fileMeta.name}>
-            <span translate="no">{fileMeta.name}</span>
-            <span className="text-gray-500">
-              {' '}
-              {formatFileSize(fileMeta.size)}
-              {fileMeta.browser ? `, ${fileMeta.browser}` : ''}
-            </span>
-          </p>
-        )}
-
-        {empty && (
-          <div className="mt-2 space-y-3">
-            <p className="text-sm text-gray-300">This file has no history rows.</p>
-            <Button variant="secondary" onClick={chooseAnother} className="h-11">
-              <FolderOpen className="size-4" aria-hidden="true" />
-              Choose another file
-            </Button>
-          </div>
-        )}
-
-        {failed && (
-          <div className="mt-2 space-y-3">
-            <p className="text-sm text-gray-200">
-              {localError?.title || 'This file could not be read'}
-            </p>
-            <p className="text-sm text-gray-300">
-              {localError?.detail ||
-                error?.message ||
-                'Choose a History, places.sqlite, or History.db file.'}
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button variant="secondary" onClick={chooseAnother} className="h-11">
-                <FolderOpen className="size-4" aria-hidden="true" />
-                Choose another file
-              </Button>
-              <Button variant="ghost" onClick={chooseFolder} className="h-11 text-gray-300 [@media(pointer:coarse)]:hidden">
-                <FolderSearch className="size-4" aria-hidden="true" />
-                Choose folder
-              </Button>
-            </div>
-          </div>
-        )}
       </div>
 
-      {!hideIntro && !parsing && <RecentSessions onOpen={openRecent} />}
+      {!hideIntro && !parsing && !choosing && <RecentSessions onOpen={openRecent} />}
     </div>
   );
 });

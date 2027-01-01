@@ -37,7 +37,7 @@ test.describe('Homepage', () => {
       buffer: Buffer.from('not a database'),
     });
     const zone = page.getByLabel('Upload browser history file').first();
-    await expect(zone.getByText('Drop another file to try again')).toBeVisible();
+    await expect(zone.getByRole('button', { name: 'Choose another file' })).toBeVisible();
     await expect(page.getByText('This file is not a SQLite database')).toBeVisible();
   });
 

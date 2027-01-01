@@ -5,6 +5,8 @@ import { CloseButton } from '@/components/ui/close-button';
 import TrackProgress from '@/components/fileupload/TrackProgress';
 import { cn } from '@/lib/utils';
 import db from '@/lib/db';
+import { describeCounts } from '@/lib/upload-summary';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { clearAnnotations } from '@/lib/annotations-store';
 import { requestSaveInvestigation } from './InvestigationDialogs';
 import { Trash2 } from 'lucide-react';
@@ -34,6 +36,7 @@ export default function WipeDataButton({
   const [clearing, setClearing] = useState(false);
   const [clearError, setClearError] = useState(false);
   useDialogMotion(dialogRef);
+  const stored = useLiveQuery(() => db.summary.get('current'));
 
   const open = () => {
     setClearError(false);
@@ -110,7 +113,8 @@ export default function WipeDataButton({
           Start over?
         </h2>
         <p id="wipe-description" className="mt-2 text-sm text-gray-400">
-          This removes the history, pins, tags and notes from this browser. Saved sessions stay.{' '}
+          This removes the {stored?.total ? describeCounts(stored) : 'history'}, pins, tags and notes from this
+          browser. Saved sessions stay.{' '}
           <button
             type="button"
             disabled={clearing}

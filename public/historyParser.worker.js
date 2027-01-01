@@ -11057,6 +11057,16 @@
     return header === SQLITE_MAGIC;
   }
 
+  // lib/hash.ts
+  async function sha256Hex(bytes) {
+    try {
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    } catch {
+      return void 0;
+    }
+  }
+
   // lib/time-sanity.ts
   var TIME_FLAG = {
     missing: 64,
@@ -11503,8 +11513,9 @@
     SQL = await scope.initSqlJs({ locateFile: () => wasmUrl });
   };
   var TEXT_INFO_FILES = ["last version", "compatibility.ini"];
-  var openSource = async (loader, wasmUrl, options, onBrowser, seenExtensions) => {
+  var openSource = async (loader, wasmUrl, options, onBrowser, seenExtensions, onBytes) => {
     const bytes = await loader.load();
+    await onBytes?.(bytes);
     const base = loader.name.split("/").pop().toLowerCase();
     if (TEXT_INFO_FILES.includes(base)) {
       return {
@@ -11554,9 +11565,10 @@
       let profileBrowser;
       const options = { browser: mode.browser };
       const resolveOptions = () => ({ ...options, browser: profileBrowser ?? mode.browser });
-      const open = (loader, seen2) => openSource(loader, wasmUrl, resolveOptions(), (name) => {
+      const open = (loader, seen2, onBytes) => openSource(loader, wasmUrl, resolveOptions(), (name) => {
         profileBrowser ?? (profileBrowser = name);
-      }, seen2);
+      }, seen2, onBytes);
+      const hashes = loaders.map(() => void 0);
       scope.postMessage({
         type: "PROGRESS",
         payload: { stage: "counting", message: "Analyzing database...", percent: 2 }
@@ -11570,7 +11582,9 @@
       for (const [index2, loader] of loaders.entries()) {
         let source;
         try {
-          source = await open(loader, seen);
+          source = await open(loader, seen, async (bytes) => {
+            hashes[index2] = await sha256Hex(bytes);
+          });
         } catch (error) {
           if (mode.strict) throw error;
           notes.set(index2, failureNote(error));
@@ -11670,6 +11684,7 @@
         kind: loader.label,
         browser: browsers[position],
         total: counts[position],
+        sha256: hashes[position],
         ...notes.has(position) && { note: notes.get(position) }
       }));
       scope.postMessage(
@@ -11679,6 +11694,7 @@
             totalProcessed: streamedRows,
             summary: { ...summary, stamp },
             index,
+            sha256: hashes[0],
             ...!mode.strict && { files, profile: info },
             ...mode.strict && Object.keys(info).length > 0 && { profile: info }
           }

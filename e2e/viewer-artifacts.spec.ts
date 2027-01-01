@@ -3,9 +3,9 @@ import { fixtures, clearIndexedDB, waitForProcessingComplete, waitForTableLoad }
 
 const rows = (page: Page) => page.locator('table tbody tr[data-history-row]');
 
-async function addFile(page: Page, file: string, expectedTotal: number) {
+async function addFile(page: Page, file: string, savedItems: number) {
   await page.locator('input[aria-label="Add another browser file"]').setInputFiles(file);
-  await expect(page.getByText(`${expectedTotal}`, { exact: true }).first()).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(`plus ${savedItems} saved items`)).toBeVisible({ timeout: 30000 });
 }
 
 test.describe('browser artifacts', () => {
@@ -18,19 +18,21 @@ test.describe('browser artifacts', () => {
 
   test('adds logins, cookies, form history, and extensions to the loaded history', async ({ page }) => {
     const summary = page.locator('main');
-    await expect(summary).toContainText('records');
-    const before = Number((await summary.locator('p.tabular-nums.font-semibold').innerText()).replace(/,/g, ''));
+    const headline = summary.getByRole('heading', { name: /history events/ });
+    const events = await headline.innerText();
 
-    await addFile(page, fixtures.chromeLogins, before + 4);
+    await addFile(page, fixtures.chromeLogins, 4);
     const files = summary.getByRole('list', { name: 'Files' });
     await expect(files.getByRole('listitem')).toHaveCount(2);
     await expect(files).toContainText('chrome-login-data');
     await expect(files).toContainText('Saved logins');
-    await addFile(page, fixtures.chromeCookies, before + 9);
-    await addFile(page, fixtures.chromeFormHistory, before + 13);
-    await addFile(page, fixtures.chromeExtensions, before + 16);
+    await addFile(page, fixtures.chromeCookies, 9);
+    await addFile(page, fixtures.chromeFormHistory, 13);
+    await addFile(page, fixtures.chromeExtensions, 16);
     await expect(summary).toContainText('3 extensions');
     await expect(summary).toContainText('4 form entries');
+    // Saved items never inflate the history count.
+    expect(await headline.innerText()).toBe(events);
 
     await page.getByRole('link', { name: 'View history', exact: true }).click();
     await page.waitForURL(/\/viewer/);

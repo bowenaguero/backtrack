@@ -13,7 +13,7 @@ export default function Home() {
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
       <NetworkBackground />
-      <main className="relative flex flex-1 flex-col items-center justify-center px-4 pb-8 pt-[4.4rem] text-center">
+      <main className="relative flex flex-1 flex-col items-center justify-center px-4 pb-8 pt-[4.4rem] text-center sm:justify-start sm:pt-[max(4.4rem,11vh)]">
         <h1
           className={`mb-6 flex items-center justify-center gap-3 text-balance text-5xl font-bold tracking-tight md:gap-4 md:text-6xl ${GeistMono.className}`}
         >
