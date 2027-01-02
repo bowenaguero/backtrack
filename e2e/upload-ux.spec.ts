@@ -74,7 +74,7 @@ for (const [label, use] of [
       await loadFile(page);
       await expectClean(page);
       await page.reload();
-      await expect(page.getByText(/Restored from this browser/)).toBeVisible();
+      await expect(page.getByText(/Kept in this browser since/)).toBeVisible();
       await expectClean(page);
       await clearIndexedDB(page);
       await page.reload();
@@ -170,7 +170,7 @@ test.describe('upload screen, decisions', () => {
     await chooseFolder(page, makeUserDataFolder().profile);
     await viewLink(page).waitFor({ timeout: 60000 });
     await page.getByText('7 files read').click();
-    await expect(page.getByText(/Not read: passwords, cookie values/)).toBeVisible();
+    await expect(page.getByText(/Passwords and cookie values are never read/)).toBeVisible();
     await expectClean(page);
   });
 });

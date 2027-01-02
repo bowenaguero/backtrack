@@ -113,8 +113,8 @@ export default function WipeDataButton({
           Start over?
         </h2>
         <p id="wipe-description" className="mt-2 text-sm text-gray-400">
-          This removes the {stored?.total ? describeCounts(stored) : 'history'}, pins, tags and notes from this
-          browser. Saved sessions stay.{' '}
+          This removes {stored?.total ? describeCounts(stored) : 'the history'}, plus all pins, tags and notes. Saved
+          sessions stay.{' '}
           <button
             type="button"
             disabled={clearing}

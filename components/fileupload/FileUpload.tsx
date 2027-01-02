@@ -464,7 +464,7 @@ const FileUpload = memo(function FileUpload() {
     setFileMeta(null);
     setLocalError(null);
     setNoticeFading(false);
-    setNotice('Cleared from this browser.');
+    setNotice('History cleared.');
   };
 
   const handleCancelSave = async () => {
@@ -526,7 +526,7 @@ const FileUpload = memo(function FileUpload() {
       <p className="max-w-sm text-sm text-balance text-gray-300">
         {failed
           ? localError?.detail || error?.message || 'Choose a History, places.sqlite, or History.db file.'
-          : 'The history may have been cleared, or this is a different database.'}
+          : 'It may have been cleared, or this is the wrong file.'}
       </p>
       {fileMeta && (
         <p className="max-w-full truncate text-xs text-gray-400" title={fileMeta.name}>
@@ -573,8 +573,7 @@ const FileUpload = memo(function FileUpload() {
         {isDragActive && showingFile && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-white bg-[#18181b]">
             <Upload className="size-10 text-gray-100" aria-hidden="true" />
-            <p className="text-sm text-gray-100">Drop to replace what’s open</p>
-            <p className="text-xs text-gray-400">You’ll be asked to confirm</p>
+            <p className="text-sm text-gray-100">{manyProfiles ? 'Drop to replace what’s open' : 'Drop to replace or add'}</p>
           </div>
         )}
         <m.div
@@ -615,7 +614,7 @@ const FileUpload = memo(function FileUpload() {
               </p>
               {shownProgress && 'processedRows' in shownProgress && Boolean(shownProgress.processedRows) && (
                 <p className="font-mono text-xs tabular-nums text-gray-400">
-                  {shownProgress.processedRows!.toLocaleString()} rows
+                  {shownProgress.processedRows!.toLocaleString()} rows read
                 </p>
               )}
             </div>
@@ -635,7 +634,7 @@ const FileUpload = memo(function FileUpload() {
                 )}
                 <span className="mt-1 block text-xs text-gray-400">
                   <span className="[@media(pointer:coarse)]:hidden">Zips and exported sessions work too</span>
-                  <span className="hidden [@media(pointer:coarse)]:inline">Profile folders need a computer</span>
+                  <span className="hidden [@media(pointer:coarse)]:inline">A zipped profile folder works too</span>
                 </span>
               </p>
             </>
@@ -645,9 +644,16 @@ const FileUpload = memo(function FileUpload() {
 
       {restoredAt && !choosing && (
         <p className="-mt-2 text-xs text-gray-400">
-          Restored from this browser · loaded{' '}
+          Kept in this browser since{' '}
           <time dateTime={new Date(restoredAt).toISOString()}>
-            {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(restoredAt))}
+            {new Intl.DateTimeFormat(undefined, {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+              timeZoneName: 'short',
+            }).format(new Date(restoredAt))}
           </time>
         </p>
       )}
@@ -725,14 +731,8 @@ const FileUpload = memo(function FileUpload() {
         <div className="-mt-2 max-w-sm text-xs text-balance text-gray-400">
           <p>Your files are read in this browser and never uploaded.</p>
           <p className="[@media(pointer:coarse)]:hidden">
-            For a profile folder, close the browser and choose a copy of the folder.
+            Profile folder? Close the browser and copy the folder first.
           </p>
-          <Link
-            href="/getting-started#find-file"
-            className="inline-flex min-h-11 items-center rounded-sm px-2 text-gray-200 underline underline-offset-4 hover:text-white focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:outline-none"
-          >
-            Where is my history file?
-          </Link>
         </div>
       )}
 

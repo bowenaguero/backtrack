@@ -34,26 +34,38 @@ async function copyHash(name: string, hash: string) {
     await navigator.clipboard.writeText(hash);
     toast(`Copied the SHA-256 of ${name}`);
   } catch {
-    toast('Could not copy. The full hash is in the button’s tooltip.');
+    // Touch screens have no tooltip, so the hash itself is shown long enough to select.
+    toast(`Couldn’t copy. SHA-256: ${hash}`, { duration: 30000 });
   }
 }
 
-function FileRow({ file }: { file: UploadedFile }) {
+interface FileRowProps {
+  file: UploadedFile;
+  /** Name the browser on each row only when the files come from more than one. */
+  mixed: boolean;
+  /** One file's row count is the headline, so it is left out. */
+  only: boolean;
+}
+
+function FileRow({ file, mixed, only }: FileRowProps) {
   const nameId = useId();
-  const label = fileKindLabel(file);
-  const details = [label, file.size != null ? formatFileSize(file.size) : null].filter(Boolean).join(' · ');
+  // With one browser, a history file is just "History".
+  const label = mixed ? fileKindLabel(file) : fileKindLabel({ kind: file.kind === 'History' ? null : file.kind }) ?? file.kind ?? null;
+  // "Bookmarks / Bookmarks" says nothing twice.
+  const kind = label?.toLowerCase() === file.name.toLowerCase() ? null : label;
+  const details = [kind, file.size != null ? formatFileSize(file.size) : null].filter(Boolean).join(' · ');
   return (
     <li className="px-3 py-1.5">
       <div className="flex items-baseline justify-between gap-3">
         <FileName id={nameId} name={file.name} />
-        {file.total != null && (
+        {file.total != null && !only && (
           <p className="shrink-0 text-xs tabular-nums text-gray-300">
             {file.total.toLocaleString()} {file.total === 1 ? 'row' : 'rows'}
           </p>
         )}
       </div>
       <div className="flex min-h-6 items-center justify-between gap-3">
-        <p className={cn('min-w-0 truncate text-xs', file.note ? 'text-amber-200' : 'text-gray-400')}>
+        <p className={cn('min-w-0 text-xs', file.note ? 'text-amber-200' : 'text-gray-400')}>
           {file.note || details}
         </p>
         {file.sha256 && (
@@ -65,7 +77,7 @@ function FileRow({ file }: { file: UploadedFile }) {
             className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-1 font-mono text-[11px] text-gray-400 hover:bg-white/[0.06] hover:text-gray-100 focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:outline-none [@media(pointer:coarse)]:-my-2 [@media(pointer:coarse)]:min-h-11"
           >
             <span className="sr-only">Copy SHA-256 </span>
-            {file.sha256.slice(0, 8)}…
+            <span aria-hidden="true">SHA-256</span> {file.sha256.slice(0, 8)}…
             <Copy className="size-3" aria-hidden="true" />
           </button>
         )}
@@ -102,11 +114,12 @@ interface FileSummaryProps {
 export default function FileSummary({ summary, browserLabel, canReplace = true }: FileSummaryProps) {
   const zone = readStoredTimeZone();
   const range = formatVisitRange(summary.earliest, summary.latest, zone);
-  const { activity, saved, activityTotal, savedTotal } = splitCounts(summary.eventTypes);
+  const { activity, saved, activityTotal } = splitCounts(summary.eventTypes);
   const total = summary.total ?? 0;
   const files = summaryFiles(summary).filter((file) => file.kind !== 'Profile info');
   const collapsible = files.length > 3;
   const unread = files.filter((file) => file.note).length;
+  const mixed = new Set(files.map((file) => file.browser).filter(Boolean)).size > 1;
   const headline = activityTotal || total;
   const noun = activityTotal
     ? `history ${activityTotal === 1 ? 'event' : 'events'}`
@@ -121,13 +134,10 @@ export default function FileSummary({ summary, browserLabel, canReplace = true }
         </span>{' '}
         <span className="text-sm font-normal text-gray-300">{noun}</span>
       </h2>
-      {activityTotal > 0 && savedTotal > 0 && (
-        <p className="text-xs text-gray-400">
-          plus {savedTotal.toLocaleString()} saved {savedTotal === 1 ? 'item' : 'items'}
-        </p>
-      )}
       {range && (
         <p className="mt-1 font-mono text-xs text-gray-400">
+          {/* The range covers every record, not only the history counted above. */}
+          {saved.length > 0 && activity.length > 0 && 'All data: '}
           {range} <span className="whitespace-nowrap">({zone === 'utc' ? 'UTC' : 'local time'})</span>
         </p>
       )}
@@ -135,7 +145,7 @@ export default function FileSummary({ summary, browserLabel, canReplace = true }
       {(activity.length > 0 || saved.length > 0) && (
         <div role="group" aria-label="Record types" className="mt-3 flex flex-col items-center gap-1.5">
           <Chips label="History events" types={activity} strong />
-          <Chips label="Saved items" types={saved} />
+          <Chips label="Other records" types={saved} />
         </div>
       )}
 
@@ -145,7 +155,7 @@ export default function FileSummary({ summary, browserLabel, canReplace = true }
       {unread > 0 && (
         <p className="mt-3 flex items-center gap-1.5 text-xs text-amber-200">
           <TriangleAlert className="size-3.5" aria-hidden="true" />
-          {unread} {unread === 1 ? 'file' : 'files'} could not be read
+          {unread} of {files.length} {files.length === 1 ? 'file' : 'files'} couldn’t be read
         </p>
       )}
 
@@ -158,7 +168,7 @@ export default function FileSummary({ summary, browserLabel, canReplace = true }
             )}
           >
             <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />
-            {unread ? `${files.length} files` : `${files.length} files read`}
+            {unread ? 'All files' : `${files.length} files read`}
           </summary>
           <ul
             role="list"
@@ -167,15 +177,15 @@ export default function FileSummary({ summary, browserLabel, canReplace = true }
             className="mt-1 w-full sm:max-h-72 divide-y divide-white/10 overflow-y-auto rounded-md border border-white/10 bg-white/[0.02] text-left focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:outline-none"
           >
             {files.map((file, at) => (
-              <FileRow key={`${at}-${file.name}`} file={file} />
+              <FileRow key={`${at}-${file.name}`} file={file} mixed={mixed} only={files.length === 1} />
             ))}
           </ul>
         </details>
       )}
       {files.length > 0 && (
-        <p className="mt-2 w-full max-w-sm text-left text-xs text-gray-400">
-          Not read: passwords, cookie values, caches and site storage. Journal and -wal files are skipped, so the newest
-          rows can be missing if the browser was open when the files were copied.
+        <p className="mt-2 w-full max-w-sm text-xs text-balance text-gray-400">
+          Passwords and cookie values are never read. If the browser was open when you copied the files, the newest
+          rows may be missing.
         </p>
       )}
     </div>

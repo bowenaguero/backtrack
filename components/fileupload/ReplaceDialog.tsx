@@ -46,8 +46,8 @@ export default function ReplaceDialog({ name, contents, onReplace, onAdd, onCanc
         Replace what’s open?
       </h2>
       <p id="replace-description" className="mt-2 text-sm break-words text-gray-400">
-        <span className="text-gray-200" translate="no">{name}</span> will replace the {contents} open now. The open history is cleared first, so if the new file can’t
-        be read you will need to load this one again. Pins, tags, notes and saved sessions stay.
+        <span className="text-gray-200" translate="no">{name}</span> replaces the {contents} open now. If it can’t be read, you’ll have to load
+        them again. Pins, tags, notes and saved sessions stay.
       </p>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <Button ref={cancelRef} variant="outline" className="h-11 border-white/20 text-gray-100 md:h-9" onClick={onCancel}>

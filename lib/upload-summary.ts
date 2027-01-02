@@ -75,14 +75,14 @@ export function splitCounts(eventTypes?: EventTypeCount[] | null) {
   return { activity, saved, activityTotal: sum(activity), savedTotal: sum(saved) };
 }
 
-// "26 history events and 25 saved items": what is open, without summing unlike things.
+// "26 history events and 25 other records": what is open, without summing unlike things.
 export function describeCounts(summary?: { total?: number; eventTypes?: EventTypeCount[] } | null) {
   const { activityTotal, savedTotal } = splitCounts(summary?.eventTypes);
   const total = summary?.total ?? 0;
   const count = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
   const parts = [
     activityTotal > 0 && count(activityTotal, 'history event', 'history events'),
-    savedTotal > 0 && count(savedTotal, 'saved item', 'saved items'),
+    savedTotal > 0 && count(savedTotal, 'other record', 'other records'),
   ].filter(Boolean);
   return parts.length ? parts.join(' and ') : count(total, 'record', 'records');
 }
@@ -122,7 +122,7 @@ export function stageLabel(stage: string) {
     case 'stats':
     case 'streaming':
     case 'processing':
-      return 'Saving results…';
+      return 'Preparing results…';
     default:
       return 'Working…';
   }

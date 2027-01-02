@@ -39,7 +39,8 @@ export default function GettingStartedLink({
   const soft = appearance === 'soft';
   return (
     <Link
-      href={GUIDE_PATH}
+      // The start page asks the newcomer's question and lands on its answer.
+      href={soft ? `${GUIDE_PATH}#find-file` : GUIDE_PATH}
       aria-keyshortcuts="?"
       className={
         soft
@@ -55,7 +56,7 @@ export default function GettingStartedLink({
         }
         aria-hidden="true"
       />
-      Getting started
+      {soft ? 'Where is my history file?' : 'Getting started'}
     </Link>
   );
 }

@@ -60,7 +60,7 @@ export default function ProfileChooser({ profiles, onChoose, onCancel }: Profile
         {profiles.length} profiles found
       </h2>
       <p className="px-1 text-xs text-balance text-gray-400">
-        Open one now. To see two together, save each as a session, then open them together from Sessions.
+        Open one. To combine them later, save each as a session.
       </p>
       <ul className="mt-3 space-y-2">
         {profiles.map((profile) => {

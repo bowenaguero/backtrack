@@ -6,7 +6,7 @@ check; the rest are for review.
 ## Rules
 
 1. **Lead with the answer.** The headline is the number that matters. History events are never added together
-   with saved items (cookies, logins, extensions, settings). One noun per thing: events, saved items, rows.
+   with other records (cookies, logins, extensions, settings). One noun per thing: events, records, rows.
 2. **Nothing destructive by accident.** Replacing or clearing loaded evidence asks first and says what is lost
    and what stays. The safe action is the easiest one. Destructive controls stay quiet until hovered or focused.
 3. **Dashed means "drop here".** A card that holds results has a solid border. Text never sits on the animated
@@ -22,6 +22,8 @@ check; the rest are for review.
    name that contains the visible text.
 9. **Honest on touch.** Never tell a phone to drag or to pick a folder.
 10. **Plain words,** no jokes about evidence, and no new network call on the upload path.
+11. **Every line earns its place.** Say a thing once, at the moment it matters. No internal terms ("-wal",
+    "restored"). If a number, chip or button already says it, cut the sentence.
 
 ## Reviewing a UI change
 

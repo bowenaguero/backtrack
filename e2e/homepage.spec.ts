@@ -53,8 +53,8 @@ test.describe('Homepage', () => {
 
   test.describe('getting started page', () => {
     test('opens from the start page and goes back home', async ({ page }) => {
-      await page.getByRole('main').getByRole('link', { name: 'Getting started' }).click();
-      await expect(page).toHaveURL(/\/getting-started$/);
+      await page.getByRole('main').getByRole('link', { name: 'Where is my history file?' }).click();
+      await expect(page).toHaveURL(/\/getting-started#find-file$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Getting started' })).toBeVisible();
       await page.getByRole('main').getByRole('link', { name: 'I have my file, open Backtrack' }).click();
       await expect(page).toHaveURL(/\/$/);
