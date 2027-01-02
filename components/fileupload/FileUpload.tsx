@@ -667,7 +667,6 @@ const FileUpload = memo(function FileUpload() {
       >
         {!hideIntro && (
           <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-2 md:flex-nowrap">
-            <GettingStartedLink appearance="soft" />
             <button
               type="button"
               onClick={chooseFolder}
@@ -727,18 +726,17 @@ const FileUpload = memo(function FileUpload() {
         )}
       </div>
 
-      {!hideIntro && !choosing && !failed && !empty && (
+      {!hideIntro && !choosing && (
         <div className="-mt-2 max-w-sm text-xs text-balance text-gray-400">
-          <p>Your files are read in this browser and never uploaded.</p>
-          <p className="[@media(pointer:coarse)]:hidden">
-            Profile folder? Close the browser and copy the folder first.
-          </p>
-          <Link
-            href="/getting-started#find-file"
-            className="inline-flex min-h-11 items-center rounded-sm px-2 text-gray-200 underline underline-offset-4 hover:text-white focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:outline-none"
-          >
-            Where is my history file?
-          </Link>
+          {!failed && !empty && (
+            <>
+              <p>Your files are read in this browser and never uploaded.</p>
+              <p className="[@media(pointer:coarse)]:hidden">
+                Profile folder? Close the browser and copy the folder first.
+              </p>
+            </>
+          )}
+          <GettingStartedLink appearance="soft" />
         </div>
       )}
 
