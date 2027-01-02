@@ -6,6 +6,7 @@ import { detectChromiumBrowserFromDatabase, DAMAGED_DATABASE, estimateTotalRows,
 import { readJsonSource, readTextInfo } from '../../lib/browser-parser/json-sources';
 import { mergeProfileInfo, type ProfileInfo } from '../../lib/profile/info';
 import { isSqliteHeader } from '../../lib/sqlite';
+import { sha256Hex } from '../../lib/hash';
 import { createIndexBuilder, indexTransferables } from '../../lib/history-index';
 import { summarizeIndex } from '../../lib/history-index-query';
 import type { HistoryRow } from '../../lib/types';
@@ -93,8 +94,10 @@ const openSource = async (
   options: ParseRequestOptions,
   onBrowser: (name: string) => void,
   seenExtensions: Set<string>,
+  onBytes?: (bytes: Uint8Array) => Promise<void>,
 ): Promise<OpenSource> => {
   const bytes = await loader.load();
+  await onBytes?.(bytes);
   const base = loader.name.split('/').pop()!.toLowerCase();
 
   if (TEXT_INFO_FILES.includes(base)) {
@@ -155,10 +158,11 @@ const parseSources = async (loaders: SourceLoader[], wasmUrl: string, mode: Pars
     let profileBrowser: string | undefined;
     const options: ParseRequestOptions = { browser: mode.browser };
     const resolveOptions = (): ParseRequestOptions => ({ ...options, browser: profileBrowser ?? mode.browser });
-    const open = (loader: SourceLoader, seen: Set<string>) =>
+    const open = (loader: SourceLoader, seen: Set<string>, onBytes?: (bytes: Uint8Array) => Promise<void>) =>
       openSource(loader, wasmUrl, resolveOptions(), (name) => {
         profileBrowser ??= name;
-      }, seen);
+      }, seen, onBytes);
+    const hashes: (string | undefined)[] = loaders.map(() => undefined);
 
     scope.postMessage({
       type: 'PROGRESS',
@@ -176,7 +180,10 @@ const parseSources = async (loaders: SourceLoader[], wasmUrl: string, mode: Pars
     for (const [index, loader] of loaders.entries()) {
       let source: OpenSource;
       try {
-        source = await open(loader, seen);
+        // Hashed before parsing, so a file that cannot be read still has a digest.
+        source = await open(loader, seen, async (bytes) => {
+          hashes[index] = await sha256Hex(bytes);
+        });
       } catch (error) {
         if (mode.strict) throw error;
         notes.set(index, failureNote(error));
@@ -281,6 +288,7 @@ const parseSources = async (loaders: SourceLoader[], wasmUrl: string, mode: Pars
       kind: loader.label,
       browser: browsers[position],
       total: counts[position],
+      sha256: hashes[position],
       ...(notes.has(position) && { note: notes.get(position) }),
     }));
     scope.postMessage(
@@ -290,6 +298,7 @@ const parseSources = async (loaders: SourceLoader[], wasmUrl: string, mode: Pars
           totalProcessed: streamedRows,
           summary: { ...summary, stamp },
           index,
+          sha256: hashes[0],
           ...(!mode.strict && { files, profile: info }),
           ...(mode.strict && Object.keys(info).length > 0 && { profile: info }),
         },

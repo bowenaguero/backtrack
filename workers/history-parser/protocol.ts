@@ -21,6 +21,7 @@ export interface ProfileFileResult {
   browser: string | null;
   total: number;
   note?: string;
+  sha256?: string;
 }
 
 export type ParserRequest =
@@ -57,6 +58,8 @@ export type ParserResponse =
         totalProcessed: number;
         summary: Record<string, unknown>;
         index: unknown;
+        /** Digest of the first source, used when one file was parsed. */
+        sha256?: string;
         files?: ProfileFileResult[];
         profile?: ProfileInfo;
       };

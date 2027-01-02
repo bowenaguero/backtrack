@@ -44,7 +44,7 @@ describe('stageLabel', () => {
   it('groups worker stages into a short sequence', () => {
     expect(stageLabel('reading')).toBe('Reading the file…');
     expect(stageLabel('collecting')).toBe('Reading history…');
-    expect(stageLabel('processing')).toBe('Saving results…');
+    expect(stageLabel('processing')).toBe('Preparing results…');
   });
 });
 

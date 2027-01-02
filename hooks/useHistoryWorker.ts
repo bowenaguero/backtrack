@@ -76,6 +76,7 @@ export function useHistoryWorker() {
       const combined = {
         ...summarizeIndex(merged),
         stamp: next.stamp,
+        importedAt: baseSummary.importedAt,
         fileName: joinNames(baseSummary.fileName, next.fileName),
         files: [...summaryFiles(baseSummary), ...(next.files ?? [])],
         // An extra file joins the one profile that is open, so only its row count changes.
@@ -154,7 +155,8 @@ export function useHistoryWorker() {
           const nextSummary = {
             ...parsed,
             fileName: name || null,
-            files: payload.files ?? [describeFile({ name, size, modified, summary: parsed })],
+            files: payload.files ?? [{ ...describeFile({ name, size, modified, summary: parsed }), sha256: payload.sha256 }],
+            importedAt: Date.now(),
             ...(payload.profile && Object.keys(payload.profile).length > 0 && { profile: payload.profile }),
           };
           summaryRef.current = nextSummary;

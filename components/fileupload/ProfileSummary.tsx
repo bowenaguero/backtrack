@@ -1,31 +1,28 @@
-import { formatVisitRange } from '@/lib/upload-summary';
 import type { StoredSummary } from '@/lib/upload-summary';
 
-function day(value?: number) {
-  return value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value)) : null;
+function day(value: number, zone: 'utc' | 'local') {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: zone === 'utc' ? 'UTC' : undefined }).format(
+    new Date(value),
+  );
 }
 
-export function profileFacts(summary: StoredSummary) {
+function profileFacts(summary: StoredSummary, zone: 'utc' | 'local') {
   const profile = summary.profile;
   if (!profile) return [];
-  const extensions = summary.eventTypes?.find(({ type }) => type === 'Extension')?.count ?? 0;
   const facts: { label: string; value: string }[] = [];
   const browser = [summary.browser, profile.version].filter(Boolean).join(' ');
   if (browser) facts.push({ label: 'Browser', value: browser });
   if (profile.profileName) facts.push({ label: 'Profile', value: profile.profileName });
   if (profile.accounts?.length) facts.push({ label: 'Signed in', value: profile.accounts.join(', ') });
-  const range = formatVisitRange(summary.earliest, summary.latest);
-  if (range) facts.push({ label: 'Activity', value: range });
-  if (profile.created) facts.push({ label: 'Created', value: day(profile.created)! });
-  if (extensions) facts.push({ label: 'Extensions', value: String(extensions) });
+  if (profile.created) facts.push({ label: 'Created', value: day(profile.created, zone) });
   if (profile.searchEngine) facts.push({ label: 'Search engine', value: profile.searchEngine });
-  if (profile.lastCleared) facts.push({ label: 'History last cleared', value: day(profile.lastCleared)! });
+  if (profile.lastCleared) facts.push({ label: 'History last cleared', value: day(profile.lastCleared, zone) });
   return facts;
 }
 
-// Short profile card for the start page and viewer: what the profile is and when it was used.
-export default function ProfileSummary({ summary }: { summary: StoredSummary }) {
-  const facts = profileFacts(summary);
+// Short profile card for the start page: what the profile is. The activity range sits above it.
+export default function ProfileSummary({ summary, zone }: { summary: StoredSummary; zone: 'utc' | 'local' }) {
+  const facts = profileFacts(summary, zone);
   if (facts.length < 2) return null;
   return (
     <dl

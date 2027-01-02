@@ -12,6 +12,7 @@ export {
 } from './detect';
 export { mergeProfileInfo, isEmptyInfo, type ProfileInfo } from './info';
 export { profileLabel, profileSummaryLine } from './label';
+export { readProfileIdentity } from './identity';
 export {
   canPickDirectory,
   entriesFromFileList,

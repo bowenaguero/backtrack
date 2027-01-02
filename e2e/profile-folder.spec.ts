@@ -35,7 +35,7 @@ test.describe('whole-profile folders', () => {
     await expect(files).not.toContainText('Cache');
     await expect(files.getByRole('listitem')).toHaveCount(7);
 
-    const card = page.locator('main').getByRole('list', { name: 'Record types' });
+    const card = page.locator('main').getByRole('group', { name: 'Record types' });
     await expect(card).toContainText('4 bookmarks');
     await expect(card).toContainText('settings');
     await expect(card).toContainText('3 extensions');
@@ -115,7 +115,7 @@ test.describe('whole-profile folders', () => {
     await expect(page.getByRole('img', { name: 'Chrome' })).toBeVisible();
     const facts = page.locator('main').getByLabel('Profile', { exact: true });
     await expect(facts).toContainText('Analyst workstation');
-    await expect(page.locator('main').getByRole('list', { name: 'Record types' })).toContainText('4 bookmarks');
+    await expect(page.locator('main').getByRole('group', { name: 'Record types' })).toContainText('4 bookmarks');
     await page.getByText('7 files read').click();
     await expect(page.locator('main').getByRole('list', { name: 'Files' }).getByRole('listitem')).toHaveCount(7);
   });

@@ -3,7 +3,6 @@ import os from 'os';
 import path from 'path';
 import Database from 'better-sqlite3';
 import { test, expect, type Page } from '@playwright/test';
-import { START_OVER_QUIPS } from '../lib/start-over-quips';
 import {
   fixtures,
   buildLargeChromeHistory,
@@ -14,8 +13,7 @@ import {
   getVisibleRowCount,
 } from './helpers/fixtures';
 
-const startOverMessage = (page: Page) =>
-  page.getByText(new RegExp(`^(${START_OVER_QUIPS.map((quip) => quip.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`));
+const startOverMessage = (page: Page) => page.getByText('History cleared.');
 
 test.describe('Chrome History Upload', () => {
   test.beforeEach(async ({ page }) => {
@@ -39,12 +37,12 @@ test.describe('Chrome History Upload', () => {
     const footer = page.getByRole('contentinfo');
     await expect(footer.getByRole('link', { name: 'GitHub' })).toBeVisible();
     await expect(page.getByRole('main').getByRole('link', { name: 'GitHub' })).toHaveCount(0);
-    await expect(page.getByRole('main').getByRole('link', { name: 'Getting started' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Where is my history file?' })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'Getting started' })).toHaveCount(0);
     await expect(dropzone.first()).not.toContainText('places.sqlite');
 
-    await page.getByRole('main').getByRole('link', { name: 'Getting started' }).click();
-    await expect(page).toHaveURL(/\/getting-started$/);
+    await page.getByRole('main').getByRole('link', { name: 'Where is my history file?' }).click();
+    await expect(page).toHaveURL(/\/getting-started#find-file$/);
     const guide = page.getByRole('main');
     await expect(guide.getByRole('heading', { level: 1, name: 'Getting started' })).toBeVisible();
     await expect(guide.getByRole('heading', { name: 'Find your history file' })).toBeVisible();
@@ -181,17 +179,15 @@ test.describe('Chrome History Upload', () => {
     await page.getByRole('menuitem', { name: /Chrome history/ }).click();
     await expect(page.getByText('chrome-history.db')).toBeVisible();
     await expect(page.getByRole('img', { name: 'Chrome' })).toBeVisible();
-    await expect(page.getByText('records')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /history events/ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'View history', exact: true })).toBeVisible();
-    await expect(page.getByRole('main').getByRole('button', { name: 'Getting started' })).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('link', { name: 'Where is my history file?' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Load a sample' })).toHaveCount(0);
     const view = page.getByRole('link', { name: 'View history', exact: true });
     const wipe = page.getByRole('button', { name: 'Start over', exact: true });
     const viewBox = await view.boundingBox();
     const wipeBox = await wipe.boundingBox();
-    const wide = (page.viewportSize()?.width ?? 0) >= 640;
-    if (wide) expect(wipeBox!.y).toBeGreaterThan(viewBox!.y + viewBox!.height - 1);
-    else expect(Math.abs(viewBox!.y - wipeBox!.y)).toBeLessThan(8);
+    expect(wipeBox!.y).toBeGreaterThan(viewBox!.y + viewBox!.height - 1);
     await expect(page).not.toHaveURL(/\/viewer/);
   });
 
@@ -209,12 +205,12 @@ test.describe('Chrome History Upload', () => {
     await page.goto('/');
     await page.locator('input[type="file"]').setInputFiles(fixtures.chromeHistory);
     await page.getByRole('link', { name: 'View history', exact: true }).waitFor();
-    await expect(page.getByRole('main').getByRole('button', { name: 'Getting started' })).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('link', { name: 'Where is my history file?' })).toHaveCount(0);
     await page.reload();
 
     await expect(page.getByText('chrome-history.db')).toBeVisible();
-    await expect(page.getByText('records')).toBeVisible();
-    await expect(page.getByRole('main').getByRole('button', { name: 'Getting started' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /history events/ })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Where is my history file?' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Load a sample' })).toHaveCount(0);
     const view = page.getByRole('link', { name: 'View saved history' });
     const startOver = page.getByRole('button', { name: 'Start over', exact: true });
@@ -278,7 +274,7 @@ test.describe('Chrome History Upload', () => {
     await (await chooser).setFiles(fixtures.chromeHistory);
 
     await expect(page.getByText('chrome-history.db is already added.')).toBeVisible();
-    await expect(page.getByText('26 rows')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /26 history events/ })).toBeVisible();
   });
 
   test('confirms before wiping saved history', async ({ page }) => {
@@ -401,7 +397,7 @@ test.describe('Chrome History Upload', () => {
 
   test('opens the guide from the question mark key', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Getting started' }).waitFor();
+    await page.getByRole('link', { name: 'Where is my history file?' }).waitFor();
     await page.keyboard.press('Shift+/');
     await expect(page).toHaveURL(/\/getting-started$/);
   });

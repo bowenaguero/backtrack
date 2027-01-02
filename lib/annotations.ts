@@ -159,7 +159,12 @@ function entryLines(annotation: Annotation, zone: TimeZoneMode) {
 }
 
 // A findings report grouped by tag. A row with several tags appears under each.
-export function findingsMarkdown(annotations: Annotation[], zone: TimeZoneMode = 'utc', generated = new Date()) {
+export function findingsMarkdown(
+  annotations: Annotation[],
+  zone: TimeZoneMode = 'utc',
+  generated = new Date(),
+  files: { name: string; sha256?: string }[] = [],
+) {
   const sorted = [...annotations].sort((a, b) => a.snapshot.visitTime - b.snapshot.visitTime);
   const lines = [
     '# Findings',
@@ -177,6 +182,11 @@ export function findingsMarkdown(annotations: Annotation[], zone: TimeZoneMode =
     lines.push(`## ${name} (${sections.get(name)!.length})`, '');
     for (const annotation of sections.get(name)!) lines.push(...entryLines(annotation, zone));
     lines.push('');
+  }
+  const hashed = files.filter((file) => file.sha256);
+  if (hashed.length) {
+    lines.push('## Source files', '');
+    for (const file of hashed) lines.push(`- \`${fence(line(file.name))}\` SHA-256 \`${file.sha256}\``);
   }
   return `${lines.join('\n').trimEnd()}\n`;
 }

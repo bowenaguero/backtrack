@@ -15,6 +15,8 @@ export interface UploadedFile {
   browser?: string | null;
   total?: number;
   note?: string;
+  /** Digest of the bytes that were parsed, so a finding can be tied back to its file. */
+  sha256?: string;
 }
 
 export interface RowsSummary {
@@ -32,6 +34,8 @@ export type StoredSummary = Partial<RowsSummary> & {
   // Set once a second profile is added. Row profile codes index into this list.
   profiles?: ProfileMeta[];
   stamp?: string;
+  /** When the files were read into this browser. */
+  importedAt?: number;
 };
 
 export type SummaryRecord = StoredSummary & { id: string };
@@ -51,6 +55,36 @@ export function typeNoun(type: unknown, count: number) {
   const word = String(type || 'row').toLowerCase();
   if (count === 1) return word === 'form' ? 'form entry' : word;
   return TYPE_PLURALS[word] || `${word}s`;
+}
+
+// Saved items a profile holds, as opposed to things that happened while browsing.
+const SAVED_TYPES = ['Login', 'Extension', 'Cookie', 'Form', 'Autofill', 'Bookmark', 'Setting'];
+const ACTIVITY_ORDER = ['Download', 'Visit', 'Search', 'Typed', 'Keyword'];
+
+// Splits the type counts so the headline never adds settings and cookies to visits.
+export function splitCounts(eventTypes?: EventTypeCount[] | null) {
+  const rank = (order: string[], type: string) => (order.indexOf(type) + 1 || order.length + 1);
+  const all = eventTypes || [];
+  const pick = (saved: boolean, order: string[]) =>
+    all
+      .filter(({ type }) => SAVED_TYPES.includes(type) === saved)
+      .sort((a, b) => rank(order, a.type) - rank(order, b.type));
+  const activity = pick(false, ACTIVITY_ORDER);
+  const saved = pick(true, SAVED_TYPES);
+  const sum = (list: EventTypeCount[]) => list.reduce((total, { count }) => total + count, 0);
+  return { activity, saved, activityTotal: sum(activity), savedTotal: sum(saved) };
+}
+
+// "26 history events and 25 other records": what is open, without summing unlike things.
+export function describeCounts(summary?: { total?: number; eventTypes?: EventTypeCount[] } | null) {
+  const { activityTotal, savedTotal } = splitCounts(summary?.eventTypes);
+  const total = summary?.total ?? 0;
+  const count = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  const parts = [
+    activityTotal > 0 && count(activityTotal, 'history event', 'history events'),
+    savedTotal > 0 && count(savedTotal, 'other record', 'other records'),
+  ].filter(Boolean);
+  return parts.length ? parts.join(' and ') : count(total, 'record', 'records');
 }
 
 export function guessBrowserLabel(fileName: unknown) {
@@ -88,7 +122,7 @@ export function stageLabel(stage: string) {
     case 'stats':
     case 'streaming':
     case 'processing':
-      return 'Saving results…';
+      return 'Preparing results…';
     default:
       return 'Working…';
   }
@@ -141,9 +175,9 @@ export function formatTypeCounts(eventTypes?: EventTypeCount[] | null) {
     .join(', ');
 }
 
-export function formatVisitRange(earliest?: number | null, latest?: number | null) {
+export function formatVisitRange(earliest?: number | null, latest?: number | null, zone?: 'utc' | 'local') {
   if (earliest == null || latest == null) return null;
-  const fmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+  const fmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: zone === 'utc' ? 'UTC' : undefined });
   const start = fmt.format(new Date(earliest));
   const end = fmt.format(new Date(latest));
   return start === end ? start : `${start} – ${end}`;

@@ -36,25 +36,27 @@ export default function GettingStartedLink({
   appearance?: 'button' | 'soft';
 }) {
   useQuestionMarkShortcut();
-  const soft = appearance === 'soft';
+
+  // The start page asks the newcomer's question and lands on its answer.
+  if (appearance === 'soft') {
+    return (
+      <Link
+        href={`${GUIDE_PATH}#find-file`}
+        aria-keyshortcuts="?"
+        className="inline-flex min-h-11 items-center rounded-sm px-2 text-gray-200 underline underline-offset-4 hover:text-white focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:outline-none"
+      >
+        Where is my history file?
+      </Link>
+    );
+  }
+
   return (
     <Link
       href={GUIDE_PATH}
       aria-keyshortcuts="?"
-      className={
-        soft
-          ? 'group inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-gray-100 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:outline-none motion-safe:transition-colors motion-safe:active:scale-[0.98]'
-          : 'inline-flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-gray-200 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:outline-none md:h-9'
-      }
+      className="inline-flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-gray-200 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:outline-none md:h-9"
     >
-      <CircleQuestionMark
-        className={
-          soft
-            ? 'size-4 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-translate-y-0.5'
-            : 'size-4'
-        }
-        aria-hidden="true"
-      />
+      <CircleQuestionMark className="size-4" aria-hidden="true" />
       Getting started
     </Link>
   );

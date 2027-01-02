@@ -141,6 +141,9 @@ export * from './ComponentA';
 
 ## Design Patterns
 
+UI changes follow `docs/ux-guidelines.md`: run `e2e/upload-ux.spec.ts`, capture before and after with
+`scripts/ux-screenshots.mjs`, and get a review from someone who did not write the change.
+
 ### Table UX
 - Dense rows with `py-1.5 px-3` padding, `text-xs` font
 - Two-line rows: Title on line 1, event details on line 2 (when present)

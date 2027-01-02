@@ -48,7 +48,7 @@ export default function ProfileList({ summary, editable }: { summary: StoredSumm
         <li key={profile.code} className="flex items-center gap-2 px-3 py-1">
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: profileColor(profile.code) }} />
           <ProfileName code={profile.code} name={profile.name} editable={editable} />
-          <span className="shrink-0 text-xs tabular-nums text-gray-300">{profile.total.toLocaleString()} rows</span>
+          <span className="shrink-0 text-xs tabular-nums text-gray-300">{profile.total.toLocaleString()} {profile.total === 1 ? 'row' : 'rows'}</span>
           {editable && (
             <button
               type="button"
