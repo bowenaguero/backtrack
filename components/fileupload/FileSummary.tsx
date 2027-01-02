@@ -136,8 +136,6 @@ export default function FileSummary({ summary, browserLabel, canReplace = true }
       </h2>
       {range && (
         <p className="mt-1 font-mono text-xs text-gray-400">
-          {/* The range covers every record, not only the history counted above. */}
-          {saved.length > 0 && activity.length > 0 && 'All data: '}
           {range} <span className="whitespace-nowrap">({zone === 'utc' ? 'UTC' : 'local time'})</span>
         </p>
       )}

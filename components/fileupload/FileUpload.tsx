@@ -733,6 +733,12 @@ const FileUpload = memo(function FileUpload() {
           <p className="[@media(pointer:coarse)]:hidden">
             Profile folder? Close the browser and copy the folder first.
           </p>
+          <Link
+            href="/getting-started#find-file"
+            className="inline-flex min-h-11 items-center rounded-sm px-2 text-gray-200 underline underline-offset-4 hover:text-white focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:outline-none"
+          >
+            Where is my history file?
+          </Link>
         </div>
       )}
 
