@@ -45,6 +45,21 @@ export default function SessionRow({ session, onOpen, selected, onToggle, onAdd,
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(session.name);
   const [confirming, setConfirming] = useState(false);
+  // The button that opened rename or delete takes focus back when it returns.
+  const [returnTo, setReturnTo] = useState<'rename' | 'delete' | null>(null);
+
+  const startRename = () => {
+    setName(session.name);
+    setRenaming(true);
+  };
+  const endRename = () => {
+    setRenaming(false);
+    setReturnTo('rename');
+  };
+  const keep = () => {
+    setConfirming(false);
+    setReturnTo('delete');
+  };
 
   if (renaming && manage) {
     return (
@@ -53,7 +68,7 @@ export default function SessionRow({ session, onOpen, selected, onToggle, onAdd,
           onSubmit={(event) => {
             event.preventDefault();
             manage.onRename(session, name);
-            setRenaming(false);
+            endRename();
           }}
           className="flex items-center gap-2"
         >
@@ -66,7 +81,7 @@ export default function SessionRow({ session, onOpen, selected, onToggle, onAdd,
             value={name}
             maxLength={80}
             onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => event.key === 'Escape' && setRenaming(false)}
+            onKeyDown={(event) => event.key === 'Escape' && endRename()}
             className="h-11 min-w-0 flex-1 rounded-sm border border-white/25 bg-transparent px-2 text-sm text-gray-100 md:h-8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-200"
           />
           <Button type="submit" size="sm" className="h-11 md:h-8">
@@ -131,7 +146,8 @@ export default function SessionRow({ session, onOpen, selected, onToggle, onAdd,
             variant="ghost"
             aria-label={`Rename ${session.name}`}
             className={iconButton}
-            onClick={() => setRenaming(true)}
+            autoFocus={returnTo === 'rename'}
+            onClick={startRename}
           >
             <Pencil className="size-4" aria-hidden="true" />
           </Button>
@@ -151,6 +167,7 @@ export default function SessionRow({ session, onOpen, selected, onToggle, onAdd,
             variant="ghost"
             aria-label={`Delete ${session.name}`}
             className={iconButton}
+            autoFocus={returnTo === 'delete'}
             onClick={() => setConfirming(true)}
           >
             <Trash2 className="size-4" aria-hidden="true" />
@@ -158,11 +175,12 @@ export default function SessionRow({ session, onOpen, selected, onToggle, onAdd,
         </>
       )}
       {manage && confirming && (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1" onKeyDown={(event) => event.key === 'Escape' && keep()}>
           <Button
             type="button"
             variant="ghost"
             className="h-11 px-2 text-red-300 hover:bg-red-500/10 hover:text-red-200 md:h-8"
+            aria-describedby={`session-${session.id}`}
             onClick={() => manage.onDelete(session)}
           >
             Delete
@@ -171,7 +189,9 @@ export default function SessionRow({ session, onOpen, selected, onToggle, onAdd,
             type="button"
             variant="ghost"
             className="h-11 px-2 text-gray-300 md:h-8"
-            onClick={() => setConfirming(false)}
+            autoFocus
+            aria-describedby={`session-${session.id}`}
+            onClick={keep}
           >
             Keep
           </Button>
