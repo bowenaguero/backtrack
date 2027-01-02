@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { FolderOpen, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import TrackProgress from '@/components/fileupload/TrackProgress';
@@ -67,6 +68,7 @@ function plural(count: number, one: string, many: string) {
 
 function SaveDialog() {
   const ref = useRef<HTMLDialogElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
   const { items } = useAnnotations();
   const { total: indicators } = useIocs();
@@ -84,9 +86,16 @@ function SaveDialog() {
   useEffect(() => {
     const open = async () => {
       setFailed(false);
-      setName(defaultSessionName((await db.summary.get('current'))?.fileName));
-      setRoom(await storageRoom());
+      const fileName = (await db.summary.get('current'))?.fileName;
+      const free = await storageRoom();
+      // The name has to be in the input before it can be selected.
+      flushSync(() => {
+        setName(defaultSessionName(fileName));
+        setRoom(free);
+      });
       ref.current?.showModal();
+      // Not on touch, where focusing the field would open the keyboard over the dialog.
+      if (window.matchMedia('(pointer: fine)').matches) nameRef.current?.select();
     };
     window.addEventListener(SAVE_EVENT, open);
     return () => window.removeEventListener(SAVE_EVENT, open);
@@ -127,6 +136,11 @@ function SaveDialog() {
     }
   };
 
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    run('browser');
+  };
+
   const contents = [
     ...(items.length ? [plural(items.length, 'note', 'notes')] : []),
     ...(indicators ? [plural(indicators, 'indicator', 'indicators')] : []),
@@ -145,69 +159,72 @@ function SaveDialog() {
       onCancel={(event) => saving && event.preventDefault()}
       onClick={(event) => !saving && closeOnBackdrop(event)}
     >
-      <CloseButton label="Close save session" onClick={cancel} className="absolute right-3 top-3" />
-      <h2 id="save-title" className="pr-12 text-base font-medium text-balance">
-        Save session
-      </h2>
-      <label htmlFor="save-name" className="mt-3 block text-sm text-gray-300">
-        Name
-      </label>
-      <input
-        id="save-name"
-        value={name}
-        maxLength={80}
-        disabled={saving}
-        onChange={(event) => setName(event.target.value)}
-        className="mt-1 h-11 w-full rounded-md border border-white/20 bg-transparent px-3 text-sm text-gray-100 md:h-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-200"
-      />
-      <p className="mt-3 text-sm text-gray-400">Saved in this browser: {contents.join(', ').toLowerCase()}.</p>
-      {dbTotal > 0 && canCompress && (
-        <label className="mt-3 flex min-h-11 items-start gap-3 rounded-md border border-white/15 bg-[#1c1c22] p-3 text-sm">
-          <input
-            type="checkbox"
-            checked={withHistory}
-            disabled={saving}
-            onChange={(event) => setWithHistory(event.target.checked)}
-            className="mt-0.5 size-4 accent-gray-200"
-          />
-          <span>
-            <span className="block font-medium text-gray-100">Include the history</span>
-            <span className="block text-gray-400">
-              {plural(dbTotal, 'event', 'events')}, about {formatFileSize(estimateSessionBytes(dbTotal))} compressed.
-            </span>
-          </span>
+      <form onSubmit={submit}>
+        <CloseButton label="Close save session" onClick={cancel} className="absolute right-3 top-3" />
+        <h2 id="save-title" className="pr-12 text-base font-medium text-balance">
+          Save session
+        </h2>
+        <label htmlFor="save-name" className="mt-3 block text-sm text-gray-300">
+          Name
         </label>
-      )}
-      {!roomOk && room && (
-        <p role="alert" className="mt-3 text-sm text-amber-200">
-          This browser has about {formatFileSize(room.free)} free, not enough for this session. Turn off the history, or download a file instead.
-        </p>
-      )}
-      {saving && include && (
-        <div className="mt-4">
-          <TrackProgress label="Compressing the history…" saved={saved} total={dbTotal} align="start" />
-        </div>
-      )}
-      {failed && <p className="mt-4 text-sm text-gray-300">Couldn’t save. Try again.</p>}
-      <div className="mt-5 flex items-center justify-between gap-2">
-        <button
-          type="button"
+        <input
+          ref={nameRef}
+          id="save-name"
+          value={name}
+          maxLength={80}
           disabled={saving}
-          onClick={() => run('file')}
-          className="min-h-11 rounded-sm px-1 text-xs text-gray-400 underline underline-offset-2 hover:text-gray-200 disabled:opacity-50 md:min-h-0"
-        >
-          Download a file instead
-        </button>
-        <div className="flex gap-2">
-          <Button variant="outline" className="h-11 border-white/20 text-gray-100 md:h-9" onClick={cancel}>
-            Cancel
-          </Button>
-          <Button className="h-11 md:h-9" onClick={() => run('browser')} disabled={saving || !roomOk}>
-            <Save className="size-4" aria-hidden="true" />
-            {saving ? 'Saving…' : 'Save'}
-          </Button>
+          onChange={(event) => setName(event.target.value)}
+          className="mt-1 h-11 w-full rounded-md border border-white/20 bg-transparent px-3 text-sm text-gray-100 md:h-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-200"
+        />
+        <p className="mt-3 text-sm text-gray-400">Saved in this browser: {contents.join(', ').toLowerCase()}.</p>
+        {dbTotal > 0 && canCompress && (
+          <label className="mt-3 flex min-h-11 items-start gap-3 rounded-md border border-white/15 bg-[#1c1c22] p-3 text-sm">
+            <input
+              type="checkbox"
+              checked={withHistory}
+              disabled={saving}
+              onChange={(event) => setWithHistory(event.target.checked)}
+              className="mt-0.5 size-4 accent-gray-200"
+            />
+            <span>
+              <span className="block font-medium text-gray-100">Include the history</span>
+              <span className="block text-gray-400">
+                {plural(dbTotal, 'event', 'events')}, about {formatFileSize(estimateSessionBytes(dbTotal))} compressed.
+              </span>
+            </span>
+          </label>
+        )}
+        {!roomOk && room && (
+          <p role="alert" className="mt-3 text-sm text-amber-200">
+            This browser has about {formatFileSize(room.free)} free, not enough for this session. Turn off the history, or download a file instead.
+          </p>
+        )}
+        {saving && include && (
+          <div className="mt-4">
+            <TrackProgress label="Compressing the history…" saved={saved} total={dbTotal} align="start" />
+          </div>
+        )}
+        {failed && <p className="mt-4 text-sm text-gray-300">Couldn’t save. Try again.</p>}
+        <div className="mt-5 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => run('file')}
+            className="min-h-11 rounded-sm px-1 text-xs text-gray-400 underline underline-offset-2 hover:text-gray-200 disabled:opacity-50 md:min-h-0"
+          >
+            Download a file instead
+          </button>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" className="h-11 border-white/20 text-gray-100 md:h-9" onClick={cancel}>
+              Cancel
+            </Button>
+            <Button type="submit" className="h-11 md:h-9" disabled={saving || !roomOk}>
+              <Save className="size-4" aria-hidden="true" />
+              {saving ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
         </div>
-      </div>
+      </form>
     </dialog>
   );
 }
